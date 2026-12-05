@@ -4,7 +4,12 @@ Template Copier du front React (Vite, TypeScript, Biome)
 
 ## Spécificités de ce projet
 
-*À compléter : ce qui distingue ce projet des conventions communes (domaine, contraintes, pièges connus).*
+- **Le code de ce dépôt est un template** : `template/` est copié par Copier (`copier.yml`, suffixe `.jinja` pour les fichiers à variables). Ses fichiers suivent les conventions du module `react` comme s'ils vivaient dans `frontend/`.
+- **Les contrôles de fin de tour ne voient pas le projet généré** : après une modification, lancer `pwsh -NoProfile -File scripts/test.ps1` (ajouter `-E2E` pour Playwright). Il génère un projet par thème, avec les changements non commités, et y lance lint, types, tests et build. `libs` doit être compilé avant (`pnpm --dir ../libs/node build:ui`).
+- **Un fichier modifié dans un projet généré revient dans `template/`** : le formatage de Biome et `src/routeTree.gen.ts` (écrit par le plugin du routeur au build) se recopient tels quels. Un fichier `.jinja` se corrige à la main.
+- **Les fichiers propres à l'app** (`src/features/`, `src/routes/`, `src/routeTree.gen.ts`, `src/i18n/fr/`, `public/config.js`) sont dans `_skip_if_exists` : `copier update` ne les écrase pas. Un fichier ajouté à cette famille rejoint la liste.
+- **`@marblestudio/ui` est une dépendance `file:` injectée**, pas un lien : un lien chargerait le React de `libs` en plus de celui de l'app, et les hooks casseraient dans Vitest.
+- **Questions cachées** (`has_backend`, `api`, `auth`) : chaque valeur non implémentée est refusée par son `validator`. Implémenter une valeur, c'est lever ce refus dans la même PR.
 
 ## Conventions communes
 

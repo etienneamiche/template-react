@@ -1,0 +1,60 @@
+# Template Copier du front React. Voir README.md.
+_min_copier_version: "9.4"
+_subdirectory: template
+_answers_file: .copier-answers.react.yml
+_templates_suffix: .jinja
+
+# Fichiers du projet : créés une fois, jamais écrasés par une mise à jour.
+_skip_if_exists:
+  - src/features/**
+  - src/routes/**
+  - src/i18n/fr/**
+  - public/config.js
+  # Écrit depuis src/routes par le plugin du routeur : la version du projet prime.
+  - src/routeTree.gen.ts
+
+project_name:
+  type: str
+  help: Nom de l'app (en général, le nom du dépôt)
+  default: "{{ _copier_conf.dst_path | realpath | dirname | basename }}"
+  validator: >-
+    {% if not (project_name | regex_search('^[a-z][a-z0-9-]*$')) %}En minuscules, chiffres et tirets.{% endif %}
+
+theme:
+  type: str
+  help: Thème de @marblestudio/ui, fixé à la création (cadrage §11)
+  default: app
+  choices:
+    "tech : Chamfer UI, angles coupés, mono en majuscules": tech
+    "app : doux et éditorial, pilules, grands arrondis": app
+    "spare : le look shadcn standard": spare
+
+port:
+  type: int
+  help: Port du serveur de développement
+  default: 5173
+
+ui_path:
+  type: str
+  help: Chemin de @marblestudio/ui (node/ui du dépôt libs), installé en copie locale jusqu'à sa publication (phase 6)
+  default: ../../libs/node/ui
+
+# Questions cachées : les briques se parlent par elles (cadrage §3). new-project.ps1 les passe
+# par --data ; seules les valeurs ci-dessous sont implémentées pour l'instant.
+has_backend:
+  type: bool
+  default: false
+  when: false
+  validator: "{% if has_backend %}Le front avec backend arrive en phase 6.{% endif %}"
+
+api:
+  type: str
+  default: none
+  when: false
+  validator: "{% if api != 'none' %}Seul api: none est implémenté (openapi en phase 6).{% endif %}"
+
+auth:
+  type: str
+  default: none
+  when: false
+  validator: "{% if auth != 'none' %}Seul auth: none est implémenté.{% endif %}"

@@ -1,0 +1,80 @@
+# template-react
+
+Template [Copier](https://copier.readthedocs.io/) du front React de l'écosystème `services`. Il génère dans `frontend/` un front qui démarre, passe ses contrôles et suit les conventions du module `react` du harness.
+
+## Générer un front
+
+Depuis la racine d'un projet qui a reçu le harness avec le module `react` :
+
+```powershell
+copier copy <chemin-ou-url-de-template-react> frontend
+cd frontend
+pnpm install
+pnpm dev
+```
+
+Le front lit sa config Biome dans `../.harness/modules/react/biome.json` : il vit dans le `frontend/` d'un projet harnessé, pas seul.
+
+Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, `src/i18n/fr/` et `public/config.js`.
+
+## Options
+
+| Question | Valeurs | Effet |
+|---|---|---|
+| `project_name` | minuscules, chiffres, tirets | Nom du paquet (`<nom>-frontend`) et de l'app à l'écran. Par défaut, le dossier parent |
+| `theme` | `tech` · `app` · `spare` | Le seul thème de `@marblestudio/ui` importé, et `data-theme` dans `index.html`. Fixé à la création |
+| `port` | entier | Port de `pnpm dev` et `pnpm preview` (5173 par défaut) |
+| `ui_path` | chemin | Dossier `node/ui` du dépôt `libs` (par défaut `../../libs/node/ui`) |
+
+Les questions cachées `has_backend`, `api` et `auth` relient les briques entre elles ; elles sont passées par `--data`. Seules `has_backend: false`, `api: none` et `auth: none` existent pour l'instant : une autre valeur est refusée.
+
+## Ce qui est généré
+
+```
+frontend/
+├── e2e/                   parcours Playwright, contrôlés par axe
+├── public/config.js       la config de l'environnement, lue avant l'app
+└── src/
+    ├── app/               fournisseurs, routeur, pages d'erreur, suivi du mode sombre
+    ├── routes/            une route par fichier (accueil, contact)
+    ├── features/contact/  un formulaire d'exemple, son schéma et ses tests
+    ├── shared/            ui/, lib/, hooks/ : ce que les features partagent
+    ├── i18n/fr/           un fichier de traduction par feature
+    └── config.ts          lecture et validation de /config.js
+```
+
+L'accueil mène au formulaire de contact : c'est un exemple vivant des conventions (route, paramètre d'URL typé, formulaire, traductions, tests), à remplacer par la première vraie feature.
+
+| Commande | Rôle |
+|---|---|
+| `pnpm dev` | Serveur de développement |
+| `pnpm lint` · `pnpm lint:fix` | Biome, avertissements compris |
+| `pnpm typecheck` | TypeScript |
+| `pnpm test` | Vitest et Testing Library |
+| `pnpm build` · `pnpm preview` | Build de production, puis servi en local |
+| `pnpm test:e2e` | Playwright sur le build, en clair et en sombre (une fois : `pnpm exec playwright install chromium`) |
+
+## Choix techniques
+
+- **Vite et React 19 avec le React Compiler** : démarrage instantané, et pas de `useMemo` ni `useCallback` écrits à la main, le compilateur s'en charge.
+- **TypeScript strict avec `noUncheckedIndexedAccess`** : un accès à un tableau ou un dictionnaire peut être `undefined`, le compilateur oblige à le traiter.
+- **TanStack Router**, routes en fichiers : les liens et les paramètres sont typés, une route qui n'existe pas ne compile pas. `src/routeTree.gen.ts` est écrit par le plugin à chaque `dev` ou `build` ; il est versionné pour que `typecheck` passe sur un clone neuf.
+- **État de l'URL par `validateSearch` et zod**, sans bibliothèque de plus : le routeur valide déjà ses paramètres, une valeur inconnue est ignorée au lieu de casser la page (`/contact?subject=…`).
+- **react-hook-form et zod via le `Form` de `@marblestudio/ui`** : un schéma par formulaire, dans `<feature>.schema.ts`, des messages traduits, et des champs reliés à leur libellé, leur aide et leur erreur pour les lecteurs d'écran.
+- **react-i18next, un espace de noms par feature, clés typées** : une clé absente ne compile pas. Le français seul pour commencer ; une langue de plus ne demande que des fichiers.
+- **Config dans `/config.js`, validée par zod au démarrage** : la même image sert tous les environnements, seul ce fichier change. Une config invalide affiche une page d'erreur claire.
+- **Mode sombre suivi depuis le système** : `followColorScheme` pose la classe `dark` de `@marblestudio/ui` selon `prefers-color-scheme`. Le choix manuel viendra avec le sélecteur de palette.
+- **Erreurs** : une page d'erreur par défaut pour chaque route et une page « introuvable », sans trace technique à l'écran.
+- **`@marblestudio/ui` installé en copie locale de `libs`** (`file:` et `injected`) jusqu'à sa publication sur npm : React et les autres dépendances partagées viennent de l'app, en un seul exemplaire, sans réglage de Vite ou Vitest. Après une modification de `ui`, `pnpm build:ui` dans `libs/node`, puis `pnpm install` dans `frontend/`.
+- **Vitest, Testing Library et Playwright avec axe** : les composants sont testés comme un utilisateur les voit (rôles, textes), et le parcours critique est contrôlé par axe dans les deux modes.
+
+Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et zod, que la config charge au démarrage ; Vite le signale au-delà de 500 ko non compressés.
+
+## Faire évoluer le template
+
+```powershell
+pnpm --dir ../libs/node build:ui
+pwsh -NoProfile -File scripts/test.ps1 -E2E
+```
+
+`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright.
