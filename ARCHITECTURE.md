@@ -18,7 +18,7 @@ Le front généré suit le module `react` du harness :
 - **`src/app/`** : `App` (fournisseurs de config et d'infobulles, puis le routeur), `router.ts` (page d'erreur par défaut de chaque route, page « introuvable »), le contexte de config (`ConfigProvider`, `useConfig`), `followColorScheme`.
 - **`src/routes/`** : la racine (en-tête, pied de page, notifications), l'accueil et le contact. `src/routeTree.gen.ts` en est déduit par le routeur.
 - **`src/features/contact/`** : un formulaire react-hook-form et zod, avec son schéma et ses tests, comme modèle de feature.
-- **`src/i18n/`** : react-i18next, un espace de noms par feature, clés typées ; les messages de zod en français.
+- **`src/i18n/`** : react-i18next, clés typées ; un espace de noms par feature, plus `common` pour l'enveloppe de l'app (propre à l'app) et `app` pour les pages de `src/app/` (suit le template). Les messages de zod en français.
 - **`@marblestudio/ui`** : composants et thème, installés en copie locale de `libs` (`file:` injecté) jusqu'à leur publication.
 
 ## Données
