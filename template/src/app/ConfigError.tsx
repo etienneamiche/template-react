@@ -4,7 +4,7 @@ import type { ConfigIssue } from '@/config';
 
 /** Shown instead of the app when /config.js is missing or invalid. */
 export function ConfigError({ issues }: { issues: ConfigIssue[] }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('app');
   return (
     <main className="mx-auto grid max-w-2xl gap-4 p-8">
       <Alert variant="destructive">

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 /** The error boundary of every route: an understandable message, never a stack trace. */
 export function RouteError({ reset }: ErrorComponentProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('app');
   return (
     <Alert variant="destructive" className="max-w-xl">
       <AlertTitle>{t('routeError.title')}</AlertTitle>

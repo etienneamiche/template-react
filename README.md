@@ -17,7 +17,7 @@ pnpm dev
 
 Le front lit sa config Biome dans `../.harness/modules/react/biome.json` : il vit dans le `frontend/` d'un projet harnessé, pas seul.
 
-Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, `src/i18n/fr/` et `public/config.js`.
+Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
 
 ## Options
 

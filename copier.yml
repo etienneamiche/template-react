@@ -8,7 +8,9 @@ _templates_suffix: .jinja
 _skip_if_exists:
   - src/features/**
   - src/routes/**
-  - src/i18n/fr/**
+  # Les textes de l'app ; ceux de src/app (app.json) suivent le template.
+  - src/i18n/fr/common.json
+  - src/i18n/fr/contact.json
   - public/config.js
   # Écrit depuis src/routes par le plugin du routeur : la version du projet prime.
   - src/routeTree.gen.ts

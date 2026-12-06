@@ -86,12 +86,13 @@ Write-Host '== refused values' -ForegroundColor Yellow
 foreach ($value in 'has_backend=true', 'api=openapi', 'auth=oidc') {
   $target = Join-Path $root 'refused'
   if (Test-Path $target) { Remove-Item -Recurse -Force $target }
-  copier copy --quiet --defaults --vcs-ref HEAD --data "ui_path=$ui" --data $value $template $target 2>$null
-  if ($LASTEXITCODE -eq 0) {
-    Write-Host "  $value was accepted" -ForegroundColor Red
-    $failed += $value
-  } else {
+  $output = copier copy --quiet --defaults --vcs-ref HEAD --data "ui_path=$ui" --data $value $template $target 2>&1 | Out-String
+  # Refused by its validator, not by another failure: the messages say what is not implemented.
+  if ($LASTEXITCODE -ne 0 -and $output -match 'Seul (api|auth): none|phase 6') {
     Write-Host "  $value refused" -ForegroundColor Cyan
+  } else {
+    Write-Host "  $value was not refused by its validator: $output" -ForegroundColor Red
+    $failed += $value
   }
 }
 
