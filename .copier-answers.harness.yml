@@ -1,5 +1,5 @@
 # Généré par Copier : ne pas modifier à la main. Mise à jour : copier update --trust
-_commit: v0.5.0
+_commit: v0.6.0
 _src_path: gh:etienneamiche/harness
 description: Template Copier du front React (Vite, TypeScript, Biome)
 hook_profile: standard
