@@ -9,6 +9,7 @@ export default defineConfig({
   webServer: {
     command: 'pnpm build && pnpm preview',
     url: 'http://localhost:{{ port }}',
-    reuseExistingServer: !process.env.CI,
+    // Always the build: a dev server left running on the same port must not be tested instead.
+    reuseExistingServer: false,
   },
 });

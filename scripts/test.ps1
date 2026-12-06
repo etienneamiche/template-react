@@ -6,7 +6,9 @@
   For each theme (tech, app, spare): copier copy into a temporary folder (with the uncommitted
   changes of this repository), pnpm install, then lint, typecheck, test and build. With -E2E, also
   the Playwright paths (the Chromium browser must be installed: pnpm exec playwright install
-  chromium). The react module of the harness gives the generated project its Biome config.
+  chromium). Then checks that a new route typechecks without the dev server, and that each value
+  of a hidden question that is not implemented yet is refused. The react module of the harness
+  gives the generated project its Biome config.
 
   The @marblestudio/ui package is installed from libs as a local copy, so libs must be built first:
   pnpm --dir ../libs/node build:ui
@@ -63,6 +65,11 @@ foreach ($t in $Theme) {
       Invoke-Step 'typecheck' { pnpm typecheck }
       Invoke-Step 'test' { pnpm test }
       Invoke-Step 'build' { pnpm build }
+      # The first feature of an app adds a route: typecheck must take it without pnpm dev.
+      $route = 'src/routes/route-check.tsx'
+      Set-Content -LiteralPath $route -Value "import { createFileRoute } from '@tanstack/react-router';`n`nexport const Route = createFileRoute('/route-check')({});"
+      try { Invoke-Step 'typecheck with a new route' { pnpm typecheck } }
+      finally { Remove-Item -LiteralPath $route; pnpm --silent routes }
       if ($E2E) { Invoke-Step 'e2e' { pnpm test:e2e } }
     } finally {
       Pop-Location
@@ -74,8 +81,22 @@ foreach ($t in $Theme) {
   }
 }
 
+# Each value the template does not implement yet is refused, instead of a half-generated project.
+Write-Host '== refused values' -ForegroundColor Yellow
+foreach ($value in 'has_backend=true', 'api=openapi', 'auth=oidc') {
+  $target = Join-Path $root 'refused'
+  if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+  copier copy --quiet --defaults --vcs-ref HEAD --data "ui_path=$ui" --data $value $template $target 2>$null
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host "  $value was accepted" -ForegroundColor Red
+    $failed += $value
+  } else {
+    Write-Host "  $value refused" -ForegroundColor Cyan
+  }
+}
+
 if ($failed.Count -gt 0) {
   Write-Host "Failed: $($failed -join ', ')" -ForegroundColor Red
   exit 1
 }
-Write-Host "All themes pass, in $root" -ForegroundColor Green
+Write-Host "All checks pass, in $root" -ForegroundColor Green

@@ -1,7 +1,7 @@
 import { Toaster } from '@marblestudio/ui';
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useConfig } from '@/app/ConfigProvider';
+import { useConfig } from '@/app/useConfig';
 
 export const Route = createRootRoute({ component: RootLayout });
 

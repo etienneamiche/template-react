@@ -1,5 +1,6 @@
 import { buttonVariants } from '@marblestudio/ui';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { ArrowRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export const Route = createFileRoute('/')({ component: Home });
@@ -16,6 +17,7 @@ function Home() {
         className={buttonVariants({ className: 'w-fit' })}
       >
         {t('home.cta')}
+        <ArrowRightIcon aria-hidden="true" />
       </Link>
     </section>
   );
