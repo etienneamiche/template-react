@@ -5,8 +5,8 @@ import app from './fr/app.json';
 import common from './fr/common.json';
 import contact from './fr/contact.json';
 
-/** One namespace per feature, plus `common` for the app's shell and `app` for the pages of
-    src/app, which belong to the template. Adding a language only takes its JSON files. */
+/** One namespace per feature, plus `common` for the shell and the pages of src/routes (the
+    app's own), and `app` for the pages of src/app, which follow the template. Adding a language only takes its JSON files. */
 export const defaultNS = 'common';
 export const resources = { fr: { app, common, contact } } as const;
 
