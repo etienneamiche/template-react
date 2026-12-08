@@ -4,8 +4,6 @@ Template [Copier](https://copier.readthedocs.io/) du front React de l'écosystè
 
 ## Générer un front
 
-Prérequis : le dépôt `libs` cloné à l'emplacement donné par `ui_path`, et `@marblestudio/ui` compilé (`pnpm build:ui` dans `libs/node`). Sans son `dist/`, la copie installée dans l'app est incomplète.
-
 Depuis la racine d'un projet qui a reçu le harness avec le module `react` :
 
 ```powershell
@@ -26,7 +24,6 @@ Plus tard, `copier update` dans `frontend/` reporte les évolutions du template.
 | `project_name` | minuscules, chiffres, tirets | Nom du paquet (`<nom>-frontend`) et de l'app à l'écran. Par défaut, le dossier parent |
 | `theme` | `tech` · `app` · `spare` | Le seul thème de `@marblestudio/ui` importé, et `data-theme` dans `index.html`. Fixé à la création |
 | `port` | entier | Port de `pnpm dev` et `pnpm preview` (5173 par défaut) |
-| `ui_path` | chemin | Dossier `node/ui` du dépôt `libs` (par défaut `../../libs/node/ui`) |
 
 Les questions cachées `has_backend`, `api` et `auth` relient les briques entre elles ; elles sont passées par `--data`. Seules `has_backend: false`, `api: none` et `auth: none` existent pour l'instant : une autre valeur est refusée. Copier ne les mémorise pas : `copier update` les reprend de `--data`, sinon de leur valeur par défaut.
 
@@ -68,7 +65,7 @@ L'accueil mène au formulaire de contact : c'est un exemple vivant des conventio
 - **Config dans `/config.js`, validée par zod au démarrage** : la même image sert tous les environnements, seul ce fichier change. Une config invalide affiche une page d'erreur claire, qui nomme le champ en cause avec le message de zod en français.
 - **Mode sombre suivi depuis le système** : `followColorScheme` pose la classe `dark` de `@marblestudio/ui` selon `prefers-color-scheme`. Le choix manuel viendra avec le sélecteur de palette.
 - **Erreurs** : une page d'erreur par défaut pour chaque route et une page « introuvable », sans trace technique à l'écran.
-- **`@marblestudio/ui` installé en copie locale de `libs`** (`file:` et `injected`) jusqu'à sa publication sur npm : React et les autres dépendances partagées viennent de l'app, en un seul exemplaire, sans réglage de Vite ou Vitest. Un lien (`link:`) chargerait aussi le React de `libs`, et les hooks casseraient dans les tests. Limite : le lockfile pointe hors du dépôt, donc une CI ou une image de l'app ne peut pas l'installer avant la publication. Après une modification de `ui`, `pnpm build:ui` dans `libs/node`, puis `pnpm install` dans `frontend/`.
+- **`@marblestudio/ui` installé depuis npm** : une dépendance ordinaire, dont React, React DOM, react-hook-form et Tailwind sont des dépendances pairs : ils viennent de l'app, en un seul exemplaire. Le lockfile ne dépend d'aucun autre dépôt : une CI ou une image de l'app s'installe sans `libs`. Une nouvelle version de `ui` se prend en montant sa version dans `package.json`.
 - **Vitest, Testing Library et Playwright avec axe** : Vitest reprend la config de Vite, React Compiler compris, pour tester le code tel qu'il sera livré. Les composants sont testés comme un utilisateur les voit (rôles, textes), et le parcours critique est contrôlé par axe dans les deux modes.
 
 Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et zod, que la config charge au démarrage ; Vite le signale au-delà de 500 ko non compressés.
@@ -76,7 +73,6 @@ Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et z
 ## Faire évoluer le template
 
 ```powershell
-pnpm --dir ../libs/node build:ui
 pwsh -NoProfile -File scripts/test.ps1 -E2E
 ```
 
