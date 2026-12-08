@@ -8,10 +8,8 @@
   the Playwright paths (the Chromium browser must be installed: pnpm exec playwright install
   chromium). Then checks that a new route typechecks without the dev server, and that each value
   of a hidden question that is not implemented yet is refused. The react module of the harness
-  gives the generated project its Biome config.
-
-  The @marblestudio/ui package is installed from libs as a local copy, so libs must be built first:
-  pnpm --dir ../libs/node build:ui
+  gives the generated project its Biome config. @marblestudio/ui comes from npm, at the version the
+  template declares.
 
 .EXAMPLE
   pwsh -NoProfile -File scripts/test.ps1 -Theme app -E2E
@@ -20,18 +18,13 @@ param(
   [ValidateSet('tech', 'app', 'spare')]
   [string[]] $Theme = @('tech', 'app', 'spare'),
   [switch] $E2E,
-  [string] $Libs = (Join-Path $PSScriptRoot '../../libs'),
   [string] $Harness = (Join-Path $PSScriptRoot '../../harness')
 )
 
 $ErrorActionPreference = 'Stop'
 $template = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$ui = (Resolve-Path (Join-Path $Libs 'node/ui')).Path.Replace('\', '/')
 $module = Join-Path $Harness "template/.harness/modules/{% if 'react' in modules %}react{% endif %}/biome.json"
 if (-not (Test-Path -LiteralPath $module)) { throw "React module of the harness not found: $module" }
-if (-not (Test-Path (Join-Path $ui 'dist/index.js'))) {
-  throw "@marblestudio/ui is not built: pnpm --dir $Libs/node build:ui"
-}
 
 $root = Join-Path ([IO.Path]::GetTempPath()) 'template-react-check'
 $failed = @()
@@ -55,7 +48,7 @@ foreach ($t in $Theme) {
 
     Invoke-Step 'copier copy' {
       copier copy --quiet --defaults --vcs-ref HEAD `
-        --data "project_name=demo-$t" --data "theme=$t" --data "ui_path=$ui" `
+        --data "project_name=demo-$t" --data "theme=$t" `
         $template $frontend
     }
     Push-Location $frontend
@@ -86,7 +79,7 @@ Write-Host '== refused values' -ForegroundColor Yellow
 foreach ($value in 'has_backend=true', 'api=openapi', 'auth=oidc') {
   $target = Join-Path $root 'refused'
   if (Test-Path $target) { Remove-Item -Recurse -Force $target }
-  $output = copier copy --quiet --defaults --vcs-ref HEAD --data "ui_path=$ui" --data $value $template $target 2>&1 | Out-String
+  $output = copier copy --quiet --defaults --vcs-ref HEAD --data $value $template $target 2>&1 | Out-String
   # Refused by its validator, not by another failure: the messages say what is not implemented.
   if ($LASTEXITCODE -ne 0 -and $output -match 'Seul (api|auth): none|phase 6') {
     Write-Host "  $value refused" -ForegroundColor Cyan

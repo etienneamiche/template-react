@@ -36,11 +36,6 @@ port:
   help: Port du serveur de développement
   default: 5173
 
-ui_path:
-  type: str
-  help: Chemin de @marblestudio/ui (node/ui du dépôt libs), installé en copie locale jusqu'à sa publication (phase 6)
-  default: ../../libs/node/ui
-
 # Questions cachées : les briques se parlent par elles (cadrage §3). new-project.ps1 les passe
 # par --data ; seules les valeurs ci-dessous sont implémentées pour l'instant.
 has_backend:
