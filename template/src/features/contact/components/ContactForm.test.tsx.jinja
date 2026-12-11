@@ -1,0 +1,167 @@
+{% if api == 'openapi' -%}
+import { Toaster } from '@marblestudio/ui';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContactForm } from './ContactForm';
+
+/** The form with its providers: a fresh query cache per test, and the notifications. */
+function renderForm(subject?: 'bug') {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <ContactForm subject={subject} />
+      <Toaster containerLabel="Notifications" closeLabel="Fermer" />
+    </QueryClientProvider>,
+  );
+}
+
+/** The API answers once with this status and body. */
+function answer(status: number, body: unknown) {
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+}
+
+async function fillValidMessage() {
+  const user = userEvent.setup();
+  await user.type(screen.getByRole('textbox', { name: 'Nom' }), 'Ada');
+  await user.type(screen.getByRole('textbox', { name: 'E-mail' }), 'ada@example.com');
+  await user.type(
+    screen.getByRole('textbox', { name: 'Message' }),
+    'La page des factures est vide.',
+  );
+  await user.click(screen.getByRole('checkbox', { name: "J'accepte d'être recontacté" }));
+  await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+}
+
+describe('ContactForm', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows each error on its field, without calling the API', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+
+    // Each field points to its message once the message is rendered.
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Nom' })).toHaveAccessibleDescription(
+        'Saisissez au moins 2 caractères.',
+      );
+      expect(screen.getByRole('combobox', { name: 'Sujet' })).toHaveAccessibleDescription(
+        'Choisissez un sujet.',
+      );
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveAccessibleDescription(
+        'Dix caractères au moins. Écrivez au moins 10 caractères.',
+      );
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('sends the message to the API, then confirms', async () => {
+    const fetch = answer(200, {
+      id: '0193d9a2-5b7c-7000-8000-000000000001',
+      receivedAt: '2026-12-11T10:00:00Z',
+    });
+    renderForm('bug');
+    expect(screen.getByRole('combobox', { name: 'Sujet' })).toHaveTextContent('Un problème');
+
+    await fillValidMessage();
+
+    expect(await screen.findByText('Merci, votre message est envoyé.')).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledOnce();
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe('/api/contact/messages');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      name: 'Ada',
+      email: 'ada@example.com',
+      subject: 'Bug',
+      message: 'La page des factures est vide.',
+      consent: true,
+    });
+  });
+
+  it('puts the validation errors of the API on their fields', async () => {
+    answer(400, {
+      title: 'One or more validation errors occurred.',
+      status: 400,
+      errors: { Name: ['Ce nom est refusé.'] },
+    });
+    renderForm('bug');
+
+    await fillValidMessage();
+
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Nom' })).toHaveAccessibleDescription(
+        'Ce nom est refusé.',
+      );
+    });
+    // Refused: the form keeps what was typed.
+    expect(screen.getByRole('textbox', { name: 'Nom' })).toHaveValue('Ada');
+  });
+
+  it('says the send failed when the API fails', async () => {
+    answer(500, { title: 'An error occurred while processing your request.', status: 500 });
+    renderForm('bug');
+
+    await fillValidMessage();
+
+    expect(
+      await screen.findByText("L'envoi a échoué. Réessayez dans un instant."),
+    ).toBeInTheDocument();
+  });
+});
+{%- else -%}
+import { Toaster } from '@marblestudio/ui';
+import { render, screen, waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { ContactForm } from './ContactForm';
+
+describe('ContactForm', () => {
+  it('shows each error on its field', async () => {
+    const user = userEvent.setup();
+    render(<ContactForm />);
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+
+    // Each field points to its message once the message is rendered.
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: 'Nom' })).toHaveAccessibleDescription(
+        'Saisissez au moins 2 caractères.',
+      );
+      expect(screen.getByRole('combobox', { name: 'Sujet' })).toHaveAccessibleDescription(
+        'Choisissez un sujet.',
+      );
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveAccessibleDescription(
+        'Dix caractères au moins. Écrivez au moins 10 caractères.',
+      );
+    });
+  });
+
+  it('starts on the subject it is given, and confirms a valid message', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <ContactForm subject="bug" />
+        <Toaster containerLabel="Notifications" closeLabel="Fermer" />
+      </>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Sujet' })).toHaveTextContent('Un problème');
+
+    await user.type(screen.getByRole('textbox', { name: 'Nom' }), 'Ada');
+    await user.type(screen.getByRole('textbox', { name: 'E-mail' }), 'ada@example.com');
+    await user.type(
+      screen.getByRole('textbox', { name: 'Message' }),
+      'La page des factures est vide.',
+    );
+    await user.click(screen.getByRole('checkbox', { name: "J'accepte d'être recontacté" }));
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+
+    expect(await screen.findByText('Merci, votre message est prêt.')).toBeInTheDocument();
+  });
+});
+{%- endif %}

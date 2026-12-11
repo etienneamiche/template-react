@@ -1,0 +1,50 @@
+import { useMutation } from '@tanstack/react-query';
+import { sendMessage } from '@/api/generated';
+import { ContactSubject } from '@/api/generated/model';
+import type { ContactValues, Subject } from './contact.schema';
+
+const apiSubjects: Record<Subject, ContactSubject> = {
+  question: ContactSubject.Question,
+  idea: ContactSubject.Idea,
+  bug: ContactSubject.Bug,
+};
+
+type Field = keyof ContactValues;
+
+/** A field the API refused, with its first message. */
+export type FieldError = { field: Field; message: string };
+
+/** The outcome of a send: accepted, or refused by the validation of the API, field by field. */
+export type SendOutcome = { ok: true } | { ok: false; errors: FieldError[] };
+
+const fields: readonly Field[] = ['name', 'email', 'subject', 'message', 'consent'];
+
+/** The first message of each field the API refused ("Name" on the API is "name" here). */
+function fieldErrors(errors: Record<string, string[]> | undefined): FieldError[] {
+  return Object.entries(errors ?? {}).flatMap(([key, messages]) => {
+    const field = fields.find((name) => name.toLowerCase() === key.toLowerCase());
+    return field && messages[0] ? [{ field, message: messages[0] }] : [];
+  });
+}
+
+/** Sends a contact message to the API. A validation problem comes back as field errors; any other
+    failure (network, server error, a refusal with no field) is an error of the mutation. */
+export function useSendContactMessage() {
+  return useMutation({
+    mutationFn: async (values: ContactValues): Promise<SendOutcome> => {
+      const response = await sendMessage({
+        name: values.name,
+        email: values.email,
+        subject: apiSubjects[values.subject],
+        message: values.message,
+        consent: values.consent,
+      });
+      if (response.status === 200) return { ok: true };
+      if (response.status === 400) {
+        const errors = fieldErrors(response.data.errors);
+        if (errors.length > 0) return { ok: false, errors };
+      }
+      throw new Error(`the API answered ${response.status}`);
+    },
+  });
+}
