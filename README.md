@@ -63,7 +63,7 @@ frontend/
         └── contact.queries.ts       l'envoi du message, par le client généré
 ```
 
-`openapi.json` est écrit par le build du back (template-dotnet v0.3.0 ou plus). Après un changement de l'API : `pnpm api:generate`, puis le compilateur signale ce qui casse. Le formulaire de contact envoie alors son message à `POST /api/contact/messages` : les erreurs de validation de l'API (Problem Details) s'affichent sur leurs champs, un refus par une règle (422) en notification avec son motif, une panne en notification qui invite à réessayer. Dans les tests, l'API est simulée par MSW : chaque test donne ses réponses, une requête sans réponse prévue échoue. En local, `pnpm dev` relaie `/api` vers `http://localhost:<back_port>` : le front appelle sa propre origine, sans CORS ni adresse du back dans le code.
+`openapi.json` est écrit par le build du back (template-dotnet v0.3.0 ou plus). Après un changement de l'API : `pnpm api:generate`, puis le compilateur signale ce qui casse. Le formulaire de contact envoie alors son message à `POST /api/contact/messages` : les erreurs de validation de l'API (Problem Details) s'affichent sur leurs champs, un refus par une règle (422) en notification avec son motif, une panne en notification qui invite à réessayer. Dans les tests, l'API est simulée par MSW : chaque test donne ses réponses, une requête sans réponse prévue fait échouer le test. En local, `pnpm dev` relaie `/api` vers `http://localhost:<back_port>` : le front appelle sa propre origine, sans CORS ni adresse du back dans le code.
 
 L'accueil mène au formulaire de contact : c'est un exemple vivant des conventions (route, paramètre d'URL typé, formulaire, traductions, tests), à remplacer par la première vraie feature.
 

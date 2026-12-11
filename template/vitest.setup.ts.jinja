@@ -25,6 +25,13 @@ Element.prototype.scrollIntoView ??= () => {};
 
 {%- if api == 'openapi' %}
 
+// A request no test answers is an error of MSW, which the app may catch and show like a real failure:
+// it fails the test too, after it.
+const unhandled: string[] = [];
+server.events.on('request:unhandled', ({ request }) => {
+  unhandled.push(`${request.method} ${request.url}`);
+});
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
 });
@@ -36,6 +43,8 @@ afterEach(() => {
   // The notifications live outside React: without this, the next test would show them again.
   toast.dismiss();
   server.resetHandlers();
+  const requests = unhandled.splice(0);
+  if (requests.length > 0) throw new Error(`No handler answered: ${requests.join(', ')}`);
 {%- endif %}
 });
 {%- if api == 'openapi' %}
