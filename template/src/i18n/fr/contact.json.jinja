@@ -13,7 +13,13 @@
   "messageHelp": "Dix caractères au moins.",
   "consent": "J'accepte d'être recontacté",
   "submit": "Envoyer",
+{%- if api == 'openapi' %}
+  "sent": "Merci, votre message est envoyé.",
+  "sendFailed": "L'envoi a échoué. Réessayez dans un instant.",
+  "refused": "Ce message n'a pas été accepté.",
+{%- else %}
   "sent": "Merci, votre message est prêt.",
+{%- endif %}
   "errors": {
     "name": "Saisissez au moins 2 caractères.",
     "email": "Saisissez une adresse e-mail valide.",

@@ -14,6 +14,9 @@ _skip_if_exists:
   - public/config.js
   # Écrit depuis src/routes par le plugin du routeur : la version du projet prime.
   - src/routeTree.gen.ts
+  # Le client de l'API (api: openapi), généré depuis le openapi.json de l'app : le template n'en livre
+  # que la version de l'exemple.
+  - src/api/**
 
 project_name:
   type: str
@@ -38,17 +41,31 @@ port:
 
 # Questions cachées : les briques se parlent par elles (cadrage §3). new-project.ps1 les passe
 # par --data ; seules les valeurs ci-dessous sont implémentées pour l'instant.
+# has_backend et api: openapi vont ensemble. Copier n'évalue le validateur d'une question cachée que
+# si sa valeur est passée : chacune vérifie donc l'autre. api n'est pas encore répondue ici, d'où son
+# défaut.
 has_backend:
   type: bool
   default: false
   when: false
-  validator: "{% if has_backend %}Le front avec backend arrive en phase 6.{% endif %}"
+  validator: >-
+    {% if has_backend and (api | default('none')) != 'openapi' %}has_backend: true va avec api: openapi.{% endif %}
 
+# openapi : client généré par Orval depuis ../backend/openapi.json (template-dotnet), et proxy de
+# développement de Vite de /api vers le back.
 api:
   type: str
   default: none
   when: false
-  validator: "{% if api != 'none' %}Seul api: none est implémenté (openapi en phase 6).{% endif %}"
+  validator: >-
+    {% if api not in ['none', 'openapi'] %}api vaut none ou openapi.{% elif (api == 'openapi') != has_backend %}api: openapi va avec has_backend: true, et seulement avec lui.{% endif %}
+
+# Port de l'API en local (api: openapi), vers lequel le serveur de développement relaie /api.
+back_port:
+  type: int
+  default: 5080
+  when: false
+  validator: "{% if back_port < 1024 or back_port > 65535 %}Un port d'API entre 1024 et 65535.{% endif %}"
 
 auth:
   type: str

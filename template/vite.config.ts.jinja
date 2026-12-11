@@ -16,6 +16,20 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+{%- if api == 'openapi' %}
+  // /api goes to the backend: the app calls its own origin, with no CORS and no backend URL.
+  server: {
+    port: {{ port }},
+    strictPort: true,
+    proxy: { '/api': 'http://localhost:{{ back_port }}' },
+  },
+  preview: {
+    port: {{ port }},
+    strictPort: true,
+    proxy: { '/api': 'http://localhost:{{ back_port }}' },
+  },
+{%- else %}
   server: { port: {{ port }}, strictPort: true },
   preview: { port: {{ port }}, strictPort: true },
+{%- endif %}
 });

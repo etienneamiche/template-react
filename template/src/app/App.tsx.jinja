@@ -1,4 +1,7 @@
 import { TooltipProvider } from '@marblestudio/ui';
+{%- if api == 'openapi' %}
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+{%- endif %}
 import { RouterProvider } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { AppConfig } from '@/config';
@@ -14,6 +17,19 @@ export function App({
   router?: ReturnType<typeof makeRouter>;
 }) {
   const [router] = useState(() => given ?? makeRouter());
+{%- if api == 'openapi' %}
+  // One cache for the whole app, kept across renders: the server data of TanStack Query.
+  const [queryClient] = useState(() => new QueryClient());
+  return (
+    <ConfigProvider config={config}>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ConfigProvider>
+  );
+{%- else %}
   return (
     <ConfigProvider config={config}>
       <TooltipProvider>
@@ -21,4 +37,5 @@ export function App({
       </TooltipProvider>
     </ConfigProvider>
   );
+{%- endif %}
 }

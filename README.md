@@ -15,7 +15,7 @@ pnpm dev
 
 Le front lit sa config Biome dans `../.harness/modules/react/biome.json` : il vit dans le `frontend/` d'un projet harnessé, pas seul.
 
-Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
+Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, le client `src/api/` (`api: openapi`), les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
 
 ## Options
 
@@ -25,7 +25,16 @@ Plus tard, `copier update` dans `frontend/` reporte les évolutions du template.
 | `theme` | `tech` · `app` · `spare` | Le seul thème de `@marblestudio/ui` importé, et `data-theme` dans `index.html`. Fixé à la création |
 | `port` | entier | Port de `pnpm dev` et `pnpm preview` (5173 par défaut) |
 
-Les questions cachées `has_backend`, `api` et `auth` relient les briques entre elles ; elles sont passées par `--data`. Seules `has_backend: false`, `api: none` et `auth: none` existent pour l'instant : une autre valeur est refusée. Copier ne les mémorise pas : `copier update` les reprend de `--data`, sinon de leur valeur par défaut.
+Les questions cachées relient les briques entre elles ; elles sont passées par `--data` :
+
+| Question cachée | Valeurs | Effet |
+|---|---|---|
+| `has_backend` | `false` (défaut) · `true` | Le projet a un back dans `backend/` (template-dotnet) ; va avec `api: openapi` |
+| `api` | `none` (défaut) · `openapi` | `openapi` : client de l'API généré par Orval, TanStack Query, proxy `/api` vers le back (voir « Avec `api: openapi` ») |
+| `back_port` | entier de 1024 à 65535 | Port de l'API en local, vers lequel `pnpm dev` et `pnpm preview` relaient `/api` (5080 par défaut) |
+| `auth` | `none` | Les autres valeurs sont refusées |
+
+`has_backend: true` et `api: openapi` vont ensemble : l'un sans l'autre est refusé. Copier ne mémorise pas ces réponses : `copier update` les reprend de `--data`, sinon de leur valeur par défaut. Une mise à jour d'un front relié à un back doit donc repasser `has_backend=true`, `api=openapi` et son `back_port`.
 
 ## Ce qui est généré
 
@@ -42,6 +51,20 @@ frontend/
     └── config.ts          lecture et validation de /config.js
 ```
 
+### Avec `api: openapi`
+
+```
+frontend/
+├── orval.config.ts                  le client, généré depuis ../backend/openapi.json
+└── src/
+    ├── api/generated/               le client Orval (fetch, hooks TanStack Query), jamais modifié à la main
+    ├── test/server.ts               l'API simulée par MSW dans les tests
+    └── features/contact/
+        └── contact.queries.ts       l'envoi du message, par le client généré
+```
+
+`openapi.json` est écrit par le build du back (template-dotnet v0.3.0 ou plus). Après un changement de l'API : `pnpm api:generate`, puis le compilateur signale ce qui casse. Le formulaire de contact envoie alors son message à `POST /api/contact/messages` : les erreurs de validation de l'API (Problem Details) s'affichent sur leurs champs, un refus par une règle (422) en notification avec son motif, une panne en notification qui invite à réessayer. Dans les tests, l'API est simulée par MSW : chaque test donne ses réponses, une requête sans réponse prévue fait échouer le test. En local, `pnpm dev` relaie `/api` vers `http://localhost:<back_port>` : le front appelle sa propre origine, sans CORS ni adresse du back dans le code.
+
 L'accueil mène au formulaire de contact : c'est un exemple vivant des conventions (route, paramètre d'URL typé, formulaire, traductions, tests), à remplacer par la première vraie feature.
 
 | Commande | Rôle |
@@ -50,6 +73,7 @@ L'accueil mène au formulaire de contact : c'est un exemple vivant des conventio
 | `pnpm lint` · `pnpm lint:fix` | Biome, avertissements compris |
 | `pnpm typecheck` | TypeScript, après avoir réécrit l'arbre des routes |
 | `pnpm routes` | Réécrit `src/routeTree.gen.ts` depuis `src/routes/` |
+| `pnpm api:generate` | Réécrit `src/api/generated/` depuis `../backend/openapi.json` (`api: openapi`) |
 | `pnpm test` · `pnpm coverage` | Vitest et Testing Library ; la couverture, affichée sans seuil, dans `coverage/` |
 | `pnpm build` · `pnpm preview` | Build de production, puis servi en local |
 | `pnpm test:e2e` | Playwright sur le build, en clair et en sombre, port libre requis (une fois : `pnpm exec playwright install chromium`) |
@@ -66,6 +90,7 @@ L'accueil mène au formulaire de contact : c'est un exemple vivant des conventio
 - **Mode sombre suivi depuis le système** : `followColorScheme` pose la classe `dark` de `@marblestudio/ui` selon `prefers-color-scheme`. Le choix manuel viendra avec le sélecteur de palette.
 - **Erreurs** : une page d'erreur par défaut pour chaque route et une page « introuvable », sans trace technique à l'écran.
 - **`@marblestudio/ui` installé depuis npm** : une dépendance ordinaire, dont React, React DOM, react-hook-form et Tailwind sont des dépendances pairs : ils viennent de l'app, en un seul exemplaire. Le lockfile ne dépend d'aucun autre dépôt : une CI ou une image de l'app s'installe sans `libs`. Un correctif de `ui` dans la plage déclarée (`^0.1.0` : `0.1.x`) arrive sans toucher au `package.json` : dans un nouveau projet à l'installation, dans une app existante par `pnpm update @marblestudio/ui`. Une version hors de la plage (`0.2.0`) demande de monter la plage, dans le template comme dans l'app.
+- **Orval et TanStack Query** (`api: openapi`) : le client vient de la spécification que le back écrit à son build, avec ses types, ses codes de réponse et ses hooks. Il est versionné, sans en-tête daté, donc identique à chaque génération. Le client `fetch` renvoie toute réponse, erreurs comprises, avec son statut : `contact.queries.ts` décide de ce qui est une erreur de champ, et les composants n'importent pas `api/generated/`.
 - **Vitest, Testing Library et Playwright avec axe** : Vitest reprend la config de Vite, React Compiler compris, pour tester le code tel qu'il sera livré. Les composants sont testés comme un utilisateur les voit (rôles, textes), et le parcours critique est contrôlé par axe dans les deux modes.
 
 Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et zod, que la config charge au démarrage ; Vite le signale au-delà de 500 ko non compressés.
@@ -76,4 +101,4 @@ Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et z
 pwsh -NoProfile -File scripts/test.ps1 -E2E
 ```
 
-`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev, et que chaque valeur non implémentée des questions cachées est refusée.
+`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev. Le scénario `openapi` génère à côté le back de template-dotnet (son dernier tag, dépôt voisin `../template-dotnet`), passe les mêmes contrôles, puis régénère le client : il doit être identique au client livré. Enfin, chaque valeur non implémentée ou incompatible des questions cachées est refusée.

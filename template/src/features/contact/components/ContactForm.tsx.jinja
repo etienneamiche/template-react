@@ -20,16 +20,28 @@ import {
 } from '@marblestudio/ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+{%- if api == 'openapi' %}
+import { useSendContactMessage } from '../contact.queries';
+{%- endif %}
 import { type ContactValues, contactSchema, type Subject, subjects } from '../contact.schema';
 
+{% if api == 'openapi' -%}
+/** An example form: react-hook-form, its rules in contact.schema.ts, its texts translated. It sends
+    the message to the API: its validation errors go to their fields, a refusal or a failure to a
+    notification. */
+{%- else -%}
 /** An example form: react-hook-form, its rules in contact.schema.ts, its texts translated. With no
     backend (api: none), it only confirms. */
+{%- endif %}
 export function ContactForm({ subject }: { subject?: Subject | undefined }) {
   const { t } = useTranslation('contact');
   const form = useForm<ContactValues>({
     resolver: zodResolver(contactSchema(t)),
     defaultValues: { name: '', email: '', subject, message: '' },
   });
+{%- if api == 'openapi' %}
+  const send = useSendContactMessage();
+{%- endif %}
 
   return (
     <section className="grid max-w-xl gap-6">
@@ -38,10 +50,29 @@ export function ContactForm({ subject }: { subject?: Subject | undefined }) {
         <form
           noValidate
           className="grid gap-5"
+{%- if api == 'openapi' %}
+          onSubmit={form.handleSubmit(async (values) => {
+            try {
+              const outcome = await send.mutateAsync(values);
+              if (outcome.kind === 'sent') {
+                toast.success(t('sent'));
+                form.reset({ name: '', email: '', subject, message: '' });
+              } else if (outcome.kind === 'invalid') {
+                for (const { field, message } of outcome.errors) form.setError(field, { message });
+                for (const message of outcome.others) toast.error(message);
+              } else {
+                toast.error(outcome.reason ?? t('refused'));
+              }
+            } catch {
+              toast.error(t('sendFailed'));
+            }
+          })}
+{%- else %}
           onSubmit={form.handleSubmit(() => {
             toast.success(t('sent'));
             form.reset({ name: '', email: '', subject, message: '' });
           })}
+{%- endif %}
         >
           <FormField
             control={form.control}
@@ -122,7 +153,11 @@ export function ContactForm({ subject }: { subject?: Subject | undefined }) {
               </FormItem>
             )}
           />
+{%- if api == 'openapi' %}
+          <Button type="submit" className="w-fit" disabled={send.isPending}>
+{%- else %}
           <Button type="submit" className="w-fit">
+{%- endif %}
             {t('submit')}
           </Button>
         </form>
