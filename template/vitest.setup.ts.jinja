@@ -1,0 +1,46 @@
+import '@testing-library/jest-dom/vitest';
+{%- if api == 'openapi' %}
+import { toast } from '@marblestudio/ui';
+{%- endif %}
+import { cleanup } from '@testing-library/react';
+{%- if api == 'openapi' %}
+import { afterAll, afterEach, beforeAll } from 'vitest';
+import './src/i18n/i18n';
+import { server } from './src/test/server';
+{%- else %}
+import { afterEach } from 'vitest';
+import './src/i18n/i18n';
+{%- endif %}
+
+// jsdom has no ResizeObserver, nor the pointer capture and scrolling that Radix popovers and the
+// Select use.
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.releasePointerCapture ??= () => {};
+Element.prototype.scrollIntoView ??= () => {};
+
+{%- if api == 'openapi' %}
+
+beforeAll(() => {
+  server.listen({ onUnhandledFrame: 'error' });
+});
+{%- endif %}
+
+afterEach(() => {
+  cleanup();
+{%- if api == 'openapi' %}
+  // The notifications live outside React: without this, the next test would show them again.
+  toast.dismiss();
+  server.resetHandlers();
+{%- endif %}
+});
+{%- if api == 'openapi' %}
+
+afterAll(() => {
+  server.close();
+});
+{%- endif %}

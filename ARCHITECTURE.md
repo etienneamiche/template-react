@@ -17,7 +17,7 @@ Le front généré suit le module `react` du harness :
 - **`src/main.tsx`** : suit le mode sombre du système, lit `/config.js`, puis rend l'app ou la page d'erreur de configuration.
 - **`src/app/`** : `App` (fournisseurs de config, du cache TanStack Query avec `api: openapi`, et d'infobulles, puis le routeur), `router.ts` (page d'erreur par défaut de chaque route, page « introuvable »), le contexte de config (`ConfigProvider`, `useConfig`), `followColorScheme`.
 - **`src/routes/`** : la racine (en-tête, pied de page, notifications), l'accueil et le contact. `src/routeTree.gen.ts` en est déduit par le routeur.
-- **`src/features/contact/`** : un formulaire react-hook-form et zod, avec son schéma et ses tests, comme modèle de feature. Avec `api: openapi`, `contact.queries.ts` l'envoie à l'API et traduit sa réponse : envoyé, erreurs par champ, ou échec.
+- **`src/features/contact/`** : un formulaire react-hook-form et zod, avec son schéma et ses tests, comme modèle de feature. Avec `api: openapi`, `contact.queries.ts` l'envoie à l'API et traduit sa réponse : envoyé, erreurs par champ, refus par une règle de l'API (422), ou échec.
 - **`src/api/generated/`** (`api: openapi`) : le client généré par Orval depuis `../backend/openapi.json` (`orval.config.ts`), jamais modifié à la main.
 - **`src/i18n/`** : react-i18next, clés typées ; un espace de noms par feature, plus `common` pour l'enveloppe et les pages de `src/routes/` (propre à l'app) et `app` pour les pages de `src/app/` (suit le template). Les messages de zod en français.
 - **`@marblestudio/ui`** : composants et thème, installés depuis npm.
