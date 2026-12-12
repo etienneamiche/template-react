@@ -13,6 +13,8 @@ pnpm install
 pnpm dev
 ```
 
+En interactif, garder les valeurs par défaut des questions de liaison (`has_backend`, `api`, `back_port`, `auth`) : un front relié à un back se crée par `services`, qui les passe ensemble par `--data`. `has_backend` est posée avant `api`, et son validateur refuse « oui » tant qu'`api` ne vaut pas `openapi`.
+
 Le front lit sa config Biome dans `../.harness/modules/react/biome.json` : il vit dans le `frontend/` d'un projet harnessé, pas seul.
 
 Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, le client `src/api/` (`api: openapi`), les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.

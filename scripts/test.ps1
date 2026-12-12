@@ -135,22 +135,12 @@ $frontend = Join-Path $project 'frontend'
 try {
   foreach ($dir in $clone, $project) { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }
   $git = { git -C $clone -c user.name=test -c user.email=test@example.invalid @args }
-  Invoke-Step 'clone of this repository, with its uncommitted changes' {
-    git clone --quiet $template $clone
-    if ($LASTEXITCODE -ne 0) { return }
-    # The working tree as it is: files changed or added, and files deleted.
-    foreach ($file in git -C $template ls-files --cached --others --exclude-standard) {
-      $from = Join-Path $template $file
-      $to = Join-Path $clone $file
-      if (Test-Path -LiteralPath $from -PathType Leaf) {
-        New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
-        Copy-Item -LiteralPath $from $to -Force
-      }
-      elseif (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to }
-    }
-    & $git add --all
-    & $git commit --quiet --allow-empty --no-verify -m 'version A'
-  }
+  Invoke-Step 'clone of this repository' { git clone --quiet $template $clone }
+  # As Copier does for its own copies: the index of the clone takes the working tree of this repository
+  # as it is (changes, additions, deletions, any file name), then the clone checks it out.
+  Invoke-Step 'index of the working tree' { & $git --work-tree $template add --all }
+  Invoke-Step 'version A' { & $git commit --quiet --allow-empty --no-verify -m 'version A' }
+  Invoke-Step 'checkout of version A' { & $git reset --quiet --hard }
   $versionA = git -C $clone rev-parse HEAD
   New-Item -ItemType Directory -Force $project | Out-Null
   Invoke-Step 'git init' { git init --quiet $project }

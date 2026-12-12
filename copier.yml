@@ -47,7 +47,7 @@ port:
 # ensemble : chacune vérifie l'autre. api n'est pas encore répondue ici, d'où son défaut.
 has_backend:
   type: bool
-  help: Le front est-il relié à un back ? (répondu par services)
+  help: Le front est-il relié à un back ? (passé par services avec api, garder non en interactif)
   default: false
   validator: >-
     {% if has_backend and (api | default('none')) != 'openapi' %}has_backend: true va avec api: openapi.{% endif %}
