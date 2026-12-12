@@ -6,7 +6,7 @@ Un template Copier : `copier copy` écrit dans le `frontend/` d'un projet harnes
 
 | Élément | Rôle |
 |---|---|
-| `copier.yml` | Questions (`project_name`, `theme`, `port`), questions cachées (`has_backend`, `api`, `back_port`, `auth`) et leurs refus, fichiers jamais écrasés (`_skip_if_exists`) |
+| `copier.yml` | Questions (`project_name`, `theme`, `port`), questions de liaison, enregistrées (`has_backend`, `api`, `back_port`, `auth`), et leurs refus, fichiers jamais écrasés (`_skip_if_exists`) |
 | `template/` | Le contenu copié ; un fichier en `.jinja` reçoit les réponses, les autres sont copiés tels quels |
 | `scripts/test.ps1` | Génère un projet par thème dans un dossier temporaire et y lance tous les contrôles ; puis un projet `api: openapi` à côté du back de template-dotnet, dont le client régénéré doit égaler le client livré |
 
