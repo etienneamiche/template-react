@@ -9,8 +9,10 @@
   chromium). Then checks that a new route typechecks without the dev server. The openapi scenario
   generates the backend of template-dotnet next to a front with has_backend=true and api=openapi:
   the same checks, then the client generated again from ../backend/openapi.json must equal the
-  shipped one, file by file. Last, each value of a hidden question that is not implemented yet, or
-  that does not go with the others, is refused. The react module of the harness
+  shipped one, file by file. The update scenario checks that the answers linking the front to the
+  backend are recorded: a change of the template in the api: openapi variant reaches a front updated
+  without --data. Last, each value of these questions that is not implemented yet, or that does not
+  go with the others, is refused. The react module of the harness
   gives the generated project its Biome config. @marblestudio/ui comes from npm, at the version the
   template declares.
 
@@ -120,6 +122,73 @@ try {
 } catch {
   Write-Host "  $_" -ForegroundColor Red
   $failed += 'openapi'
+}
+
+# The answers linking the front to the backend are recorded, not hidden: copier update renders the old
+# and the new version of its merge with them, so a change of the template in the api: openapi variant
+# reaches a front updated without --data. Copier cannot update from the temporary commit it makes for
+# uncommitted changes: the scenario works on a clone of this repository, with real commits.
+Write-Host '== update' -ForegroundColor Yellow
+$clone = Join-Path $root 'update-template'
+$project = Join-Path $root 'demo-update'
+$frontend = Join-Path $project 'frontend'
+try {
+  foreach ($dir in $clone, $project) { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }
+  $git = { git -C $clone -c user.name=test -c user.email=test@example.invalid @args }
+  Invoke-Step 'clone of this repository, with its uncommitted changes' {
+    git clone --quiet $template $clone
+    if ($LASTEXITCODE -ne 0) { return }
+    # The working tree as it is: files changed or added, and files deleted.
+    foreach ($file in git -C $template ls-files --cached --others --exclude-standard) {
+      $from = Join-Path $template $file
+      $to = Join-Path $clone $file
+      if (Test-Path -LiteralPath $from -PathType Leaf) {
+        New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+        Copy-Item -LiteralPath $from $to -Force
+      }
+      elseif (Test-Path -LiteralPath $to) { Remove-Item -LiteralPath $to }
+    }
+    & $git add --all
+    & $git commit --quiet --allow-empty --no-verify -m 'version A'
+  }
+  $versionA = git -C $clone rev-parse HEAD
+  New-Item -ItemType Directory -Force $project | Out-Null
+  Invoke-Step 'git init' { git init --quiet $project }
+  Invoke-Step 'copier copy of version A' {
+    copier copy --quiet --defaults --vcs-ref $versionA `
+      --data 'project_name=demo-update' --data 'port=5290' `
+      --data 'has_backend=true' --data 'api=openapi' --data 'back_port=5291' `
+      $clone $frontend
+  }
+  $answers = Get-Content -LiteralPath (Join-Path $frontend '.copier-answers.react.yml') -Raw
+  foreach ($answer in 'has_backend: true', 'api: openapi', 'back_port: 5291', 'auth: none') {
+    if (-not $answers.Contains($answer)) { throw "the answers file does not record $answer" }
+  }
+  Invoke-Step 'commit of the project' {
+    git -C $project add --all
+    git -C $project -c user.name=test -c user.email=test@example.invalid commit --quiet --no-verify -m 'create project'
+  }
+  # Version B changes a line that only the api: openapi variant renders.
+  $vite = Join-Path $clone 'template' 'vite.config.ts.jinja'
+  $old = '// /api goes to the backend: the app calls its own origin, with no CORS and no backend URL.'
+  $text = Get-Content -LiteralPath $vite -Raw
+  if (-not $text.Contains($old)) { throw "version B: the line to change is no longer in $vite" }
+  Set-Content -LiteralPath $vite -Value $text.Replace($old, '// update-check') -NoNewline
+  Invoke-Step 'version B' { & $git commit --quiet --all --no-verify -m 'version B' }
+  Invoke-Step 'copier update to version B, without --data' {
+    Push-Location $frontend
+    try { copier update --quiet --defaults --conflict inline --vcs-ref (git -C $clone rev-parse HEAD) --answers-file .copier-answers.react.yml }
+    finally { Pop-Location }
+  }
+  $updated = Get-Content -LiteralPath (Join-Path $frontend 'vite.config.ts') -Raw
+  if ($updated.Contains('<<<<<<<')) { throw 'the update marked a conflict in vite.config.ts' }
+  if (-not $updated.Contains('// update-check')) { throw 'the change of version B did not reach vite.config.ts: are the answers still hidden?' }
+  if (-not $updated.Contains("proxy: { '/api': 'http://localhost:5291' }")) { throw 'the update lost the proxy to the backend' }
+  Write-Host '    the change of version B reached vite.config.ts, proxy kept'
+  Write-Host '  ok' -ForegroundColor Green
+} catch {
+  Write-Host "  $_" -ForegroundColor Red
+  $failed += 'update'
 }
 
 # Each value the template does not implement yet, or that does not go with the others, is refused by

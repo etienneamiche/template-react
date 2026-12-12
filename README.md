@@ -25,16 +25,16 @@ Plus tard, `copier update` dans `frontend/` reporte les évolutions du template.
 | `theme` | `tech` · `app` · `spare` | Le seul thème de `@marblestudio/ui` importé, et `data-theme` dans `index.html`. Fixé à la création |
 | `port` | entier | Port de `pnpm dev` et `pnpm preview` (5173 par défaut) |
 
-Les questions cachées relient les briques entre elles ; elles sont passées par `--data` :
+Les questions de liaison relient les briques entre elles ; `services` les passe par `--data` :
 
-| Question cachée | Valeurs | Effet |
+| Question de liaison | Valeurs | Effet |
 |---|---|---|
 | `has_backend` | `false` (défaut) · `true` | Le projet a un back dans `backend/` (template-dotnet) ; va avec `api: openapi` |
 | `api` | `none` (défaut) · `openapi` | `openapi` : client de l'API généré par Orval, TanStack Query, proxy `/api` vers le back (voir « Avec `api: openapi` ») |
-| `back_port` | entier de 1024 à 65535 | Port de l'API en local, vers lequel `pnpm dev` et `pnpm preview` relaient `/api` (5080 par défaut) |
+| `back_port` | entier de 1024 à 65535 | Port de l'API en local, vers lequel `pnpm dev` et `pnpm preview` relaient `/api` (5080 par défaut). Posée seulement avec `has_backend: true` |
 | `auth` | `none` | Les autres valeurs sont refusées |
 
-`has_backend: true` et `api: openapi` vont ensemble : l'un sans l'autre est refusé. Copier ne mémorise pas ces réponses : `copier update` les reprend de `--data`, sinon de leur valeur par défaut. Une mise à jour d'un front relié à un back doit donc repasser `has_backend=true`, `api=openapi` et son `back_port`.
+`has_backend: true` et `api: openapi` vont ensemble : l'un sans l'autre est refusé. Ces réponses sont enregistrées dans `.copier-answers.react.yml` : `copier update` les reprend sans `--data`, et rend avec elles l'ancienne et la nouvelle version de sa fusion. Un projet créé avant v0.4.0 ne les a pas : sa première mise à jour doit les repasser, et sa fusion part encore des valeurs par défaut.
 
 ## Ce qui est généré
 
@@ -101,4 +101,4 @@ Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et z
 pwsh -NoProfile -File scripts/test.ps1 -E2E
 ```
 
-`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev. Le scénario `openapi` génère à côté le back de template-dotnet (son dernier tag, dépôt voisin `../template-dotnet`), passe les mêmes contrôles, puis régénère le client : il doit être identique au client livré. Enfin, chaque valeur non implémentée ou incompatible des questions cachées est refusée.
+`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev. Le scénario `openapi` génère à côté le back de template-dotnet (son dernier tag, dépôt voisin `../template-dotnet`), passe les mêmes contrôles, puis régénère le client : il doit être identique au client livré. Le scénario `update`, sur un clone du dépôt, crée un front relié au back, change le template dans la variante `api: openapi`, puis vérifie que ce changement arrive par `copier update` sans `--data`. Enfin, chaque valeur non implémentée ou incompatible des questions de liaison est refusée.

@@ -39,15 +39,16 @@ port:
   help: Port du serveur de développement
   default: 5173
 
-# Questions cachées : les briques se parlent par elles (cadrage §3). new-project.ps1 les passe
-# par --data ; seules les valeurs ci-dessous sont implémentées pour l'instant.
-# has_backend et api: openapi vont ensemble. Copier n'évalue le validateur d'une question cachée que
-# si sa valeur est passée : chacune vérifie donc l'autre. api n'est pas encore répondue ici, d'où son
-# défaut.
+# Les briques se parlent par ces questions (cadrage §3) : services les passe par --data, à la création
+# comme à chaque mise à jour. Elles sont enregistrées dans le fichier de réponses, et non cachées
+# (when: false) : Copier rendrait sinon l'ancienne et la nouvelle version de sa fusion avec leurs valeurs
+# par défaut, et une mise à jour d'un front relié à un back perdrait des changements sans signal.
+# Seules les valeurs ci-dessous sont implémentées pour l'instant. has_backend et api: openapi vont
+# ensemble : chacune vérifie l'autre. api n'est pas encore répondue ici, d'où son défaut.
 has_backend:
   type: bool
+  help: Le front est-il relié à un back ? (répondu par services)
   default: false
-  when: false
   validator: >-
     {% if has_backend and (api | default('none')) != 'openapi' %}has_backend: true va avec api: openapi.{% endif %}
 
@@ -55,20 +56,21 @@ has_backend:
 # développement de Vite de /api vers le back.
 api:
   type: str
+  help: Client de l'API du back (répondu par services)
   default: none
-  when: false
   validator: >-
     {% if api not in ['none', 'openapi'] %}api vaut none ou openapi.{% elif (api == 'openapi') != has_backend %}api: openapi va avec has_backend: true, et seulement avec lui.{% endif %}
 
 # Port de l'API en local (api: openapi), vers lequel le serveur de développement relaie /api.
 back_port:
   type: int
+  help: Port de l'API en local (répondu par services)
   default: 5080
-  when: false
+  when: "{{ has_backend }}"
   validator: "{% if back_port < 1024 or back_port > 65535 %}Un port d'API entre 1024 et 65535.{% endif %}"
 
 auth:
   type: str
+  help: Authentification (répondu par services)
   default: none
-  when: false
   validator: "{% if auth != 'none' %}Seul auth: none est implémenté.{% endif %}"
