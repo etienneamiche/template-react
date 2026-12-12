@@ -134,7 +134,7 @@ $project = Join-Path $root 'demo-update'
 $frontend = Join-Path $project 'frontend'
 try {
   foreach ($dir in $clone, $project) { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }
-  $git = { git -C $clone -c user.name=test -c user.email=test@example.invalid @args }
+  $git = { git -C $clone -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false @args }
   Invoke-Step 'clone of this repository, without checkout' { git clone --quiet --no-checkout $template $clone }
   # As Copier does for its own copies: the index of the clone takes the working tree of this repository
   # as it is (changes, additions, deletions, any file name), then version A is checked out in its empty tree.
@@ -156,7 +156,7 @@ try {
   }
   Invoke-Step 'commit of the project' {
     git -C $project add --all
-    git -C $project -c user.name=test -c user.email=test@example.invalid commit --quiet --no-verify -m 'create project'
+    git -C $project -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit --quiet --no-verify -m 'create project'
   }
   # Version B changes a line that only the api: openapi variant renders.
   $vite = Join-Path $clone 'template' 'vite.config.ts.jinja'
