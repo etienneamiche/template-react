@@ -135,9 +135,9 @@ $frontend = Join-Path $project 'frontend'
 try {
   foreach ($dir in $clone, $project) { if (Test-Path $dir) { Remove-Item -Recurse -Force $dir } }
   $git = { git -C $clone -c user.name=test -c user.email=test@example.invalid @args }
-  Invoke-Step 'clone of this repository' { git clone --quiet $template $clone }
+  Invoke-Step 'clone of this repository, without checkout' { git clone --quiet --no-checkout $template $clone }
   # As Copier does for its own copies: the index of the clone takes the working tree of this repository
-  # as it is (changes, additions, deletions, any file name), then the clone checks it out.
+  # as it is (changes, additions, deletions, any file name), then version A is checked out in its empty tree.
   Invoke-Step 'index of the working tree' { & $git --work-tree $template add --all }
   Invoke-Step 'version A' { & $git commit --quiet --allow-empty --no-verify -m 'version A' }
   Invoke-Step 'checkout of version A' { & $git reset --quiet --hard }
