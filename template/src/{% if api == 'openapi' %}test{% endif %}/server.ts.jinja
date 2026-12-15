@@ -4,16 +4,20 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 {%- if auth != 'none' %}
 import type { CurrentUserResponse } from '@/api/generated/model';
+import { permissions } from '@/permissions';
 {%- endif %}
 
 {% if auth != 'none' -%}
-/** The current user of the tests, unless a test answers /api/me itself. */
+/** The current user of the tests, who may do everything in the app, unless a test answers /api/me itself. */
 export const testUser: CurrentUserResponse = {
   id: 'dev',
   name: 'Dev Local',
   email: 'dev@example.test',
   roles: ['admin'],
-  permissions: ['Contact.Send', 'Users.Impersonate'],
+  permissions: [
+    ...Object.values(permissions).flatMap((group) => Object.values(group)),
+    'Users.Impersonate',
+  ],
   impersonatedBy: null,
 };
 

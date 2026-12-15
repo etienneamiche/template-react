@@ -1,12 +1,14 @@
-import { createMemoryHistory } from '@tanstack/react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { HttpResponse, http, type JsonBodyType } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { server, testUser } from '@/test/server';
-import { App } from '../App';
-import { makeRouter } from '../router';
+import { AuthProvider } from './AuthProvider';
+import { apiFetch } from './apiFetch';
+import { RequirePermission } from './RequirePermission';
 import { reloadPage } from './reloadPage';
+import { UserMenu } from './UserMenu';
 
 vi.mock('./reloadPage', () => ({ reloadPage: vi.fn() }));
 beforeEach(() => vi.mocked(reloadPage).mockClear());
@@ -14,9 +16,20 @@ beforeEach(() => vi.mocked(reloadPage).mockClear());
 const alice = { id: 'alice', name: 'Alice Martin', email: 'alice@example.test' };
 const bob = { id: 'bob', name: 'Bob Durand', email: null };
 
-function renderAt(path: string) {
-  const router = makeRouter(createMemoryHistory({ initialEntries: [path] }));
-  render(<App config={{ environment: 'local' }} router={router} />);
+/** A page of its own, for these tests not to depend on the routes of the app. */
+function renderApp() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthProvider>
+        <UserMenu />
+        <input aria-label="Draft" />
+        <button type="button" onClick={() => void apiFetch('/api/things', { method: 'POST' })}>
+          Save
+        </button>
+        <RequirePermission permission="Reports.Read">Reports</RequirePermission>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
 }
 
 /** /api/me answers with this status and body. */
@@ -33,57 +46,60 @@ async function openPicker() {
 
 describe('current user', () => {
   it('shows the app to a signed-in user, with their name', async () => {
-    renderAt('/');
+    renderApp();
     expect(await screen.findByRole('button', { name: 'Compte de Dev Local' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Contact' })).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Impersonation en cours' })).toBeNull();
   });
 
-  it('hides what the user may not do, and says so to a user who follows a link', async () => {
+  it('opens what needs a permission to the users who hold it', async () => {
+    answerMe(200, { ...testUser, permissions: ['Reports.Read'] });
+    renderApp();
+    expect(await screen.findByText('Reports')).toBeVisible();
+    expect(screen.queryByText('Accès refusé')).toBeNull();
+  });
+
+  it('refuses it to the others', async () => {
     answerMe(200, { ...testUser, permissions: [] });
-    renderAt('/contact');
+    renderApp();
     expect(await screen.findByText('Accès refusé')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Envoyer' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Contact' })).toBeNull();
+    expect(screen.queryByText('Reports')).toBeNull();
   });
 
   it('offers to sign in when the user is not signed in', async () => {
     answerMe(401);
-    renderAt('/');
+    renderApp();
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Se connecter' }));
     expect(reloadPage).toHaveBeenCalledOnce();
   });
 
-  it('tries again when the API failed', async () => {
-    answerMe(500);
-    renderAt('/');
+  it.each([400, 403, 500, 501])('offers to try again when the API answers %i', async (status) => {
+    answerMe(status);
+    renderApp();
     const retry = await screen.findByRole('button', { name: 'Réessayer' });
     answerMe(200, testUser);
     await userEvent.setup().click(retry);
-    expect(await screen.findByRole('heading', { name: 'Bienvenue' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Compte de Dev Local' })).toBeVisible();
   });
 
   it('keeps what the user was typing when the session expires, and offers to sign in', async () => {
-    server.use(http.post('/api/contact/messages', () => HttpResponse.json({}, { status: 401 })));
-    renderAt('/contact?subject=bug');
+    server.use(http.post('/api/things', () => HttpResponse.json({}, { status: 401 })));
+    renderApp();
     const user = userEvent.setup();
-    const message = await screen.findByRole('textbox', { name: 'Message' });
-    await user.type(screen.getByRole('textbox', { name: 'Nom' }), 'Ada');
-    await user.type(screen.getByRole('textbox', { name: 'E-mail' }), 'ada@example.com');
-    await user.type(message, 'La page des factures est vide.');
-    await user.click(screen.getByRole('checkbox', { name: "J'accepte d'être recontacté" }));
-    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    const draft = await screen.findByRole('textbox', { name: 'Draft' });
+    await user.type(draft, 'Un long texte');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await user.click(await screen.findByRole('button', { name: 'Se reconnecter' }));
     expect(reloadPage).toHaveBeenCalledOnce();
-    expect(message).toHaveValue('La page des factures est vide.');
+    expect(draft).toBeVisible();
+    expect(draft).toHaveValue('Un long texte');
   });
 });
 
 describe('impersonation', () => {
   it('is not offered without the permission', async () => {
-    answerMe(200, { ...testUser, permissions: ['Contact.Send'] });
-    renderAt('/');
+    answerMe(200, { ...testUser, permissions: [] });
+    renderApp();
     await userEvent
       .setup()
       .click(await screen.findByRole('button', { name: 'Compte de Dev Local' }));
@@ -100,7 +116,7 @@ describe('impersonation', () => {
         return HttpResponse.json(search === 'bob' ? [bob] : [alice, bob, testUser]);
       }),
     );
-    renderAt('/');
+    renderApp();
     const user = await openPicker();
     const list = await screen.findByRole('list', { name: 'Utilisateurs trouvés' });
     expect(within(list).getAllByRole('button')).toHaveLength(2);
@@ -116,7 +132,7 @@ describe('impersonation', () => {
 
   it('says when the environment has no directory', async () => {
     server.use(http.get('/api/users', () => HttpResponse.json({}, { status: 501 })));
-    renderAt('/');
+    renderApp();
     await openPicker();
     expect(
       await screen.findByText(
@@ -125,15 +141,15 @@ describe('impersonation', () => {
     ).toBeVisible();
   });
 
-  it('shows on every page who the user acts as, with the way back', async () => {
+  it('shows who the user acts as, with the way back', async () => {
     sessionStorage.setItem('impersonated-user', 'alice');
     answerMe(200, {
       ...alice,
       roles: ['membre'],
-      permissions: ['Contact.Send'],
+      permissions: [],
       impersonatedBy: { id: 'dev', name: 'Dev Local', email: null },
     });
-    renderAt('/contact');
+    renderApp();
     const banner = await screen.findByRole('region', { name: 'Impersonation en cours' });
     expect(banner).toHaveTextContent(
       'Vous naviguez en tant que Alice Martin (connecté : Dev Local)',
@@ -146,10 +162,10 @@ describe('impersonation', () => {
     expect(reloadPage).toHaveBeenCalledOnce();
   });
 
-  it('gives the way back when the API refuses the impersonated user', async () => {
+  it.each([400, 403, 501])('gives the way back when the API refuses it (%i)', async (status) => {
     sessionStorage.setItem('impersonated-user', 'gone');
-    answerMe(400);
-    renderAt('/');
+    answerMe(status);
+    renderApp();
     await userEvent
       .setup()
       .click(await screen.findByRole('button', { name: 'Revenir à mon compte' }));
