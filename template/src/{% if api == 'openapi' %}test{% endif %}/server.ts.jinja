@@ -4,6 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 {%- if auth != 'none' %}
 import type { CurrentUserResponse } from '@/api/generated/model';
+import { impersonatePermission } from '@/app/auth/impersonatePermission';
 import { permissions } from '@/permissions';
 {%- endif %}
 
@@ -16,7 +17,7 @@ export const testUser: CurrentUserResponse = {
   roles: ['admin'],
   permissions: [
     ...Object.values(permissions).flatMap((group) => Object.values(group)),
-    'Users.Impersonate',
+    impersonatePermission,
   ],
   impersonatedBy: null,
 };

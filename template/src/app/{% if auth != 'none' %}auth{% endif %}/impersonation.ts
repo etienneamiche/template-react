@@ -1,8 +1,5 @@
 import { reloadPage } from './reloadPage';
 
-/** The permission of the API (MarbleStudio.Hosting) to act as another user. */
-export const impersonatePermission = 'Users.Impersonate';
-
 const key = 'impersonated-user';
 
 /** The user this tab acts as, sent by apiFetch with each call; null when acting as oneself. Kept in

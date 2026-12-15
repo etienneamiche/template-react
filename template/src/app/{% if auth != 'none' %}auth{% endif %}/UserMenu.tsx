@@ -11,7 +11,7 @@ import { ChevronDownIcon, UserCogIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ImpersonateDialog } from './ImpersonateDialog';
-import { impersonatePermission } from './impersonation';
+import { impersonatePermission } from './impersonatePermission';
 import { useCan } from './useCan';
 import { useCurrentUser } from './useCurrentUser';
 
