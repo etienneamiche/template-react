@@ -1,0 +1,5 @@
+/** The permissions of the app, the same names as Shared/Permissions.cs of its backend: useCan and
+    RequirePermission read them. */
+export const permissions = {
+  contact: { send: 'Contact.Send' },
+} as const;

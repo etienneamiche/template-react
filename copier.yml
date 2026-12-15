@@ -14,6 +14,8 @@ _skip_if_exists:
   - public/config.js
   # Écrit depuis src/routes par le plugin du routeur : la version du projet prime.
   - src/routeTree.gen.ts
+  # Les permissions de l'app, les mêmes que dans Shared/Permissions.cs de son back.
+  - src/permissions.ts
   # Le client de l'API (api: openapi), généré depuis le openapi.json de l'app : le template n'en livre
   # que la version de l'exemple.
   - src/api/**
@@ -43,7 +45,7 @@ port:
 # comme à chaque mise à jour. Elles sont enregistrées dans le fichier de réponses, et non cachées
 # (when: false) : Copier rendrait sinon l'ancienne et la nouvelle version de sa fusion avec leurs valeurs
 # par défaut, et une mise à jour d'un front relié à un back perdrait des changements sans signal.
-# Seules les valeurs ci-dessous sont implémentées pour l'instant. has_backend et api: openapi vont
+# Seules les valeurs que les validateurs acceptent sont implémentées pour l'instant. has_backend et api: openapi vont
 # ensemble : chacune vérifie l'autre. api n'est pas encore répondue ici, d'où son défaut.
 has_backend:
   type: bool
@@ -69,8 +71,11 @@ back_port:
   when: "{{ has_backend }}"
   validator: "{% if back_port < 1024 or back_port > 65535 %}Un port d'API entre 1024 et 65535.{% endif %}"
 
+# La même valeur que le back (template-dotnet) : le front lit l'utilisateur courant et ses permissions
+# dans /api/me. Va donc avec api: openapi.
 auth:
   type: str
   help: Authentification (répondu par services)
   default: none
-  validator: "{% if auth != 'none' %}Seul auth: none est implémenté.{% endif %}"
+  validator: >-
+    {% if auth not in ['none', 'forward-auth'] %}auth vaut none ou forward-auth.{% elif auth != 'none' and api != 'openapi' %}auth va avec api: openapi.{% endif %}

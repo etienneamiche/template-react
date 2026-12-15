@@ -11,7 +11,16 @@ export default defineConfig({
       client: 'react-query',
       httpClient: 'fetch',
       // No header: the generated files do not depend on the app name or the date.
+{%- if auth != 'none' %}
+      // Every call goes through apiFetch: the impersonation header, and an expired session.
+      override: {
+        header: false,
+        query: { version: 5 },
+        mutator: { path: './src/app/auth/apiFetch.ts', name: 'apiFetch' },
+      },
+{%- else %}
       override: { header: false, query: { version: 5 } },
+{%- endif %}
       clean: true,
     },
   },

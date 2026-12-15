@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { AppConfig } from '@/config';
+{%- if auth != 'none' %}
+import { AuthProvider } from './auth/AuthProvider';
+{%- endif %}
 import { ConfigProvider } from './ConfigProvider';
 import { makeRouter } from './router';
 
@@ -24,7 +27,13 @@ export function App({
     <ConfigProvider config={config}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+{%- if auth != 'none' %}
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+{%- else %}
           <RouterProvider router={router} />
+{%- endif %}
         </TooltipProvider>
       </QueryClientProvider>
     </ConfigProvider>

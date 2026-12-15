@@ -2,23 +2,43 @@ import { buttonVariants } from '@marblestudio/ui';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+{%- if auth != 'none' %}
+import { useCan } from '@/app/auth/useCan';
+import { permissions } from '@/permissions';
+{%- endif %}
 
 export const Route = createFileRoute('/')({ component: Home });
 
 function Home() {
   const { t } = useTranslation();
+{%- if auth != 'none' %}
+  const canContact = useCan(permissions.contact.send);
+{%- endif %}
   return (
     <section className="grid max-w-2xl gap-4">
       <h1 className="font-semibold text-3xl">{t('home.title')}</h1>
       <p className="text-muted-foreground">{t('home.text')}</p>
+{%- if auth != 'none' %}
+      {canContact && (
+        <Link
+          to="/contact"
+          search={{ '{{' }} subject: 'idea' }}
+          className={buttonVariants({ className: 'w-fit' })}
+        >
+          {t('home.cta')}
+          <ArrowRightIcon aria-hidden="true" />
+        </Link>
+      )}
+{%- else %}
       <Link
         to="/contact"
-        search={{ subject: 'idea' }}
+        search={{ '{{' }} subject: 'idea' }}
         className={buttonVariants({ className: 'w-fit' })}
       >
         {t('home.cta')}
         <ArrowRightIcon aria-hidden="true" />
       </Link>
+{%- endif %}
     </section>
   );
 }
