@@ -6,7 +6,8 @@
   For each theme (tech, app, spare): copier copy into a temporary folder (with the uncommitted
   changes of this repository), pnpm install, then lint, typecheck, test and build. With -E2E, also
   the Playwright paths (the Chromium browser must be installed: pnpm exec playwright install
-  chromium). Then checks that a new route typechecks without the dev server. The openapi scenario
+  chromium). Then checks that a new route typechecks without the dev server, and that the container image
+  (Docker required), with and without api=openapi, serves the app. The openapi scenario
   generates the backend of template-dotnet next to a front with has_backend=true and api=openapi:
   the same checks, then the client generated again from ../backend/openapi.json must equal the
   shipped one, file by file, for each value of auth, with and without google. The update scenario
@@ -41,6 +42,68 @@ function Invoke-Step([string] $Name, [scriptblock] $Command) {
   if ($LASTEXITCODE -ne 0) { throw "$Name failed ($LASTEXITCODE)" }
 }
 
+# Builds the image of the front from frontend/ (current folder), as the CI of the app does, and runs it with no
+# privilege and a read-only file system, first without /config.js, then with the one of an environment.
+function Test-Image([string] $Tag, [switch] $Api) {
+  $node = (Get-Content -LiteralPath '.node-version' -Raw).Trim()
+  if (-not (Select-String -LiteralPath 'Dockerfile' -Pattern "^FROM node:$node-" -Quiet)) { throw "the Dockerfile does not use Node $node (.node-version)" }
+  Invoke-Step 'image' { docker build --quiet --tag $Tag . | Out-Null }
+  $configFile = Join-Path $root 'config.js'
+  Set-Content -LiteralPath $configFile -Value "window.__APP_CONFIG__ = { environment: 'image-check' };"
+  try {
+    $user = docker image inspect --format '{{.Config.User}}' $Tag
+    if ($user -notmatch '^[1-9]\d*$') { throw "the image runs as '$user', expected a non-root uid" }
+    foreach ($config in $false, $true) {
+      $mount = if ($config) { '--volume', "${configFile}:/usr/share/nginx/html/config.js:ro" } else { @() }
+      # Named, to be removed even when it does not start.
+      $container = $Tag -replace ':', '-'
+      try {
+        # A run killed before its cleanup leaves this container behind.
+        docker rm --force --volumes $container 2>&1 | Out-Null
+        Invoke-Step "start of the image, $(if ($config) { 'with' } else { 'without' }) /config.js" {
+          docker run --detach --name $container --read-only --tmpfs /tmp --cap-drop ALL --publish '127.0.0.1::8080' @mount $Tag | Out-Null
+        }
+        $base = "http://$(docker port $container 8080/tcp | Select-Object -First 1)"
+        $get = { param($path) Invoke-WebRequest "$base$path" -Headers @{ Referer = "$base/?code=secret-code" } -TimeoutSec 5 -SkipHttpErrorCheck }
+        $deadline = (Get-Date).AddSeconds(30)
+        while ($true) {
+          try { if ((& $get '/healthz').StatusCode -eq 200) { break } } catch { Write-Verbose "$_" }
+          if ((Get-Date) -gt $deadline) { throw "the image did not answer on /healthz: $(docker logs $container 2>&1 | Out-String)" }
+          Start-Sleep -Milliseconds 300
+        }
+        $page = & $get '/'
+        $script = [regex]::Match($page.Content, 'src="(/assets/[^"]+\.js)"').Groups[1].Value
+        if (-not $script) { throw 'the page does not load a script of /assets/' }
+        # Path, expected status, expected Cache-Control (none for an error).
+        $cases = @(
+          , @('/', 200, 'no-cache')
+          , @('/a/route/of/the/app?code=secret-code', 200, 'no-cache')
+          , @($script, 200, 'public, max-age=31536000, immutable')
+          , @('/assets/missing.js', 404, '')
+          , @('/config.js', $(if ($config) { 200 } else { 404 }), $(if ($config) { 'no-cache' } else { '' }))
+          if ($Api) { , @('/api', 404, ''); , @('/api/me', 404, '') }
+        )
+        foreach ($case in $cases) {
+          $path, $status, $cache = $case
+          $response = & $get $path
+          if ($response.StatusCode -ne $status) { throw "$path answered $($response.StatusCode), expected $status" }
+          if ("$($response.Headers['Cache-Control'])" -cne $cache) { throw "$path has Cache-Control '$($response.Headers['Cache-Control'])', expected '$cache'" }
+        }
+        if ($config -and -not (& $get '/config.js').Content.Contains('image-check')) { throw '/config.js is not the one of the environment' }
+        $logs = docker logs $container 2>&1 | Out-String
+        if (-not $logs.Contains('"path":"/a/route/of/the/app"')) { throw "the request is not in the logs: $logs" }
+        if ($logs.Contains('secret-code')) { throw 'the logs contain the query string or the referer' }
+      } finally {
+        docker rm --force --volumes $container 2>&1 | Out-Null
+      }
+    }
+    Write-Host "    served as uid $user, read-only, with and without /config.js"
+  } finally {
+    docker image rm --force $Tag | Out-Null
+    Remove-Item -LiteralPath $configFile
+  }
+}
+
 foreach ($t in $Theme) {
   Write-Host "== $t" -ForegroundColor Yellow
   $project = Join-Path $root "demo-$t"
@@ -69,6 +132,8 @@ foreach ($t in $Theme) {
       Set-Content -LiteralPath $route -Value "import { createFileRoute } from '@tanstack/react-router';`n`nexport const Route = createFileRoute('/route-check')({});"
       try { Invoke-Step 'typecheck with a new route' { pnpm typecheck } }
       finally { Remove-Item -LiteralPath $route; pnpm --silent routes }
+      # The image does not depend on the theme: once is enough.
+      if ($t -eq $Theme[0]) { Test-Image -Tag 'demo-front:check' }
       if ($E2E) { Invoke-Step 'e2e' { pnpm test:e2e } }
     } finally {
       Pop-Location
@@ -127,6 +192,8 @@ foreach ($variant in $variants) {
         throw 'the client generated from backend/openapi.json differs from the shipped one: copy src/api/generated of a generated project to the template'
       }
       Write-Host '    src/api/generated equals the client generated again'
+      # nginx.conf depends on api, not on auth: the variant with the most code is enough.
+      if ($variant.Google) { Test-Image -Tag 'demo-front-api:check' -Api }
     } finally {
       Pop-Location
     }
