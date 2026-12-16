@@ -45,6 +45,8 @@ function Invoke-Step([string] $Name, [scriptblock] $Command) {
 # Builds the image of the front from frontend/ (current folder), as the CI of the app does, and runs it with no
 # privilege and a read-only file system, first without /config.js, then with the one of an environment.
 function Test-Image([string] $Tag, [switch] $Api) {
+  $node = (Get-Content -LiteralPath '.node-version' -Raw).Trim()
+  if (-not (Select-String -LiteralPath 'Dockerfile' -Pattern "^FROM node:$node-" -Quiet)) { throw "the Dockerfile does not use Node $node (.node-version)" }
   Invoke-Step 'image' { docker build --quiet --tag $Tag . | Out-Null }
   $configFile = Join-Path $root 'config.js'
   Set-Content -LiteralPath $configFile -Value "window.__APP_CONFIG__ = { environment: 'image-check' };"
@@ -56,11 +58,13 @@ function Test-Image([string] $Tag, [switch] $Api) {
       # Named, to be removed even when it does not start.
       $container = $Tag -replace ':', '-'
       try {
+        # A run killed before its cleanup leaves this container behind.
+        docker rm --force --volumes $container 2>&1 | Out-Null
         Invoke-Step "start of the image, $(if ($config) { 'with' } else { 'without' }) /config.js" {
           docker run --detach --name $container --read-only --tmpfs /tmp --cap-drop ALL --publish '127.0.0.1::8080' @mount $Tag | Out-Null
         }
         $base = "http://$(docker port $container 8080/tcp | Select-Object -First 1)"
-        $get = { param($path) Invoke-WebRequest "$base$path" -TimeoutSec 5 -SkipHttpErrorCheck }
+        $get = { param($path) Invoke-WebRequest "$base$path" -Headers @{ Referer = "$base/?code=secret-code" } -TimeoutSec 5 -SkipHttpErrorCheck }
         $deadline = (Get-Date).AddSeconds(30)
         while ($true) {
           try { if ((& $get '/healthz').StatusCode -eq 200) { break } } catch { Write-Verbose "$_" }
@@ -77,7 +81,7 @@ function Test-Image([string] $Tag, [switch] $Api) {
           , @($script, 200, 'public, max-age=31536000, immutable')
           , @('/assets/missing.js', 404, '')
           , @('/config.js', $(if ($config) { 200 } else { 404 }), $(if ($config) { 'no-cache' } else { '' }))
-          if ($Api) { , @('/api/me', 404, '') }
+          if ($Api) { , @('/api', 404, ''); , @('/api/me', 404, '') }
         )
         foreach ($case in $cases) {
           $path, $status, $cache = $case
@@ -88,7 +92,7 @@ function Test-Image([string] $Tag, [switch] $Api) {
         if ($config -and -not (& $get '/config.js').Content.Contains('image-check')) { throw '/config.js is not the one of the environment' }
         $logs = docker logs $container 2>&1 | Out-String
         if (-not $logs.Contains('"path":"/a/route/of/the/app"')) { throw "the request is not in the logs: $logs" }
-        if ($logs.Contains('secret-code')) { throw 'the logs contain the query string' }
+        if ($logs.Contains('secret-code')) { throw 'the logs contain the query string or the referer' }
       } finally {
         docker rm --force --volumes $container 2>&1 | Out-Null
       }

@@ -15,6 +15,7 @@ map $uri $cache_control {
 }
 
 server {
+  # IPv4 only: nginx would not start on a node without IPv6.
   listen 8080;
   root /usr/share/nginx/html;
   server_tokens off;
@@ -43,6 +44,9 @@ server {
   }
 {%- if api == 'openapi' %}
   # The ingress sends /api to the backend: a call that comes here is a routing error.
+  location = /api {
+    return 404;
+  }
   location /api/ {
     return 404;
   }
