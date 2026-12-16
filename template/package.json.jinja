@@ -30,10 +30,16 @@
     "@tanstack/react-router": "^1.171.0",
     "i18next": "^27.2.11",
     "lucide-react": "^1.88.0",
+{%- if auth == 'oidc' %}
+    "oidc-client-ts": "^3.5.0",
+{%- endif %}
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",
     "react-i18next": "^18.0.3",
+{%- if auth == 'oidc' %}
+    "react-oidc-context": "^3.3.1",
+{%- endif %}
     "zod": "^4.6.7"
   },
   "devDependencies": {

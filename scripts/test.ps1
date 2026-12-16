@@ -9,8 +9,8 @@
   chromium). Then checks that a new route typechecks without the dev server. The openapi scenario
   generates the backend of template-dotnet next to a front with has_backend=true and api=openapi:
   the same checks, then the client generated again from ../backend/openapi.json must equal the
-  shipped one, file by file, with auth=none and auth=forward-auth. The update scenario checks that the answers linking the front to the
-  backend are recorded: a change of the template in the api: openapi variant reaches a front updated
+  shipped one, file by file, for each value of auth, with and without google. The update scenario
+  checks that the answers linking the front to the backend are recorded: a change of the template in the api: openapi variant reaches a front updated
   without --data. Last, each value of these questions that is not implemented yet, or that does not
   go with the others, is refused. The react module of the harness
   gives the generated project its Biome config. @marblestudio/ui comes from npm, at the version the
@@ -81,11 +81,19 @@ foreach ($t in $Theme) {
 }
 
 # api: openapi, with the backend of template-dotnet (its latest tag) in backend/: the front passes its
-# checks, and its client generated again from backend/openapi.json is the one the template ships. With
-# and without auth, which changes the API, the client and the shell of the app.
-foreach ($auth in 'none', 'forward-auth') {
-  Write-Host "== openapi, auth: $auth" -ForegroundColor Yellow
-  $project = Join-Path $root "demo-openapi-$auth"
+# checks, and its client generated again from backend/openapi.json is the one the template ships. For
+# each value of auth, which changes the API, the client and the shell of the app.
+$variants = @(
+  @{ Auth = 'none'; Google = $false }
+  @{ Auth = 'forward-auth'; Google = $false }
+  @{ Auth = 'oidc'; Google = $false }
+  @{ Auth = 'oidc'; Google = $true }
+)
+foreach ($variant in $variants) {
+  $auth = $variant.Auth
+  $name = if ($variant.Google) { "$auth-google" } else { $auth }
+  Write-Host "== openapi, auth: $name" -ForegroundColor Yellow
+  $project = Join-Path $root "demo-openapi-$name"
   $frontend = Join-Path $project 'frontend'
   try {
     if (-not (Test-Path -LiteralPath (Join-Path $Dotnet 'copier.yml'))) { throw "template-dotnet not found: $Dotnet" }
@@ -101,6 +109,7 @@ foreach ($auth in 'none', 'forward-auth') {
       copier copy --quiet --defaults --vcs-ref HEAD `
         --data 'project_name=demo-openapi' --data 'port=5290' `
         --data 'has_backend=true' --data 'api=openapi' --data 'back_port=5291' --data "auth=$auth" `
+        --data "google=$($variant.Google)" `
         $template $frontend
     }
     Push-Location $frontend
@@ -124,7 +133,7 @@ foreach ($auth in 'none', 'forward-auth') {
     Write-Host '  ok' -ForegroundColor Green
   } catch {
     Write-Host "  $_" -ForegroundColor Red
-    $failed += "openapi, auth: $auth"
+    $failed += "openapi, auth: $name"
   }
 }
 
@@ -194,8 +203,10 @@ $refused = @(
   @{ Data = @('has_backend=true', 'api=none'); Reason = 'va avec api: openapi' }
   @{ Data = @('api=graphql'); Reason = 'api vaut none ou openapi' }
   @{ Data = @('has_backend=true', 'api=openapi', 'back_port=80'); Reason = "port d'API entre 1024 et 65535" }
-  @{ Data = @('has_backend=true', 'api=openapi', 'auth=oidc'); Reason = 'auth vaut none ou forward-auth' }
+  @{ Data = @('has_backend=true', 'api=openapi', 'auth=saml'); Reason = 'auth vaut none, forward-auth ou oidc' }
   @{ Data = @('auth=forward-auth'); Reason = 'auth va avec api: openapi' }
+  @{ Data = @('auth=oidc'); Reason = 'auth va avec api: openapi' }
+  @{ Data = @('has_backend=true', 'api=openapi', 'auth=forward-auth', 'google=true'); Reason = 'google va avec auth: oidc' }
 )
 foreach ($case in $refused) {
   $target = Join-Path $root 'refused'

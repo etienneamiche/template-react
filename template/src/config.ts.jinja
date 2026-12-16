@@ -1,9 +1,27 @@
 import { z } from 'zod';
 
 /** The configuration of an environment, written by public/config.js at deployment. */
+{% if auth == 'oidc' -%}
+const configSchema = z
+  .object({
+    environment: z.enum(['local', 'staging', 'production']),
+    /** The sign-in by Authentik: the same issuer and client as MarbleStudio:Auth of the API
+        (Authority, Audience). Neither is a secret. */
+    oidc: z
+      .object({ authority: z.url({ protocol: /^https$/ }), clientId: z.string().min(1) })
+      .optional(),
+  })
+  .superRefine(({ environment, oidc }, context) => {
+    // Only the API of the local environment signs in its own fictitious user.
+    if (environment !== 'local' && !oidc) {
+      context.addIssue({ code: 'invalid_type', expected: 'object', input: oidc, path: ['oidc'] });
+    }
+  });
+{%- else -%}
 const configSchema = z.object({
   environment: z.enum(['local', 'staging', 'production']),
 });
+{%- endif %}
 
 export type AppConfig = z.infer<typeof configSchema>;
 

@@ -8,6 +8,9 @@ import type { AppConfig } from '@/config';
 {%- if auth != 'none' %}
 import { AuthProvider } from './auth/AuthProvider';
 {%- endif %}
+{%- if auth == 'oidc' %}
+import { OidcProvider } from './auth/OidcProvider';
+{%- endif %}
 import { ConfigProvider } from './ConfigProvider';
 import { makeRouter } from './router';
 
@@ -27,7 +30,13 @@ export function App({
     <ConfigProvider config={config}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-{%- if auth != 'none' %}
+{%- if auth == 'oidc' %}
+          <OidcProvider settings={config.oidc}>
+            <AuthProvider>
+              <RouterProvider router={router} />
+            </AuthProvider>
+          </OidcProvider>
+{%- elif auth != 'none' %}
           <AuthProvider>
             <RouterProvider router={router} />
           </AuthProvider>
