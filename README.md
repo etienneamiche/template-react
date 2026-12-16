@@ -45,6 +45,7 @@ Les questions de liaison relient les briques entre elles ; `services` les passe 
 frontend/
 ├── e2e/                   parcours Playwright, contrôlés par axe
 ├── public/config.js       la config de l'environnement, lue avant l'app
+├── Dockerfile · nginx.conf · .dockerignore   l'image du front (voir « L'image »)
 └── src/
     ├── app/               fournisseurs, routeur, pages d'erreur, suivi du mode sombre
     ├── routes/            une route par fichier (accueil, contact)
@@ -111,6 +112,21 @@ L'accueil mène au formulaire de contact : c'est un exemple vivant des conventio
 | `pnpm build` · `pnpm preview` | Build de production, puis servi en local |
 | `pnpm test:e2e` | Playwright sur le build, en clair et en sombre, port libre requis (une fois : `pnpm exec playwright install chromium`) |
 
+## L'image
+
+Elle se construit depuis `frontend/` seul, sans le reste du dépôt, et exige `pnpm-lock.yaml` :
+
+```powershell
+docker build --tag <app>-front frontend
+```
+
+- **Fichiers statiques seulement**, servis par `nginx-unprivileged` sur le port 8080, sans droits root. Elle peut démarrer avec un système de fichiers en lecture seule, si `/tmp` reste inscriptible (le test le vérifie) : c'est au déploiement de l'activer.
+- **`/config.js` n'est pas dans l'image** : chaque environnement monte le sien sur `/usr/share/nginx/html/config.js`. S'il manque, l'app affiche « Configuration invalide », au lieu de se croire en `local`.
+- **Une adresse inconnue rend l'app**, qui affiche sa page « introuvable » ; un fichier absent de `/assets/` est un vrai 404.
+- **Avec `api: openapi`, `/api` ne passe pas par nginx** : l'ingress l'envoie au back. Un appel qui arrive ici est une erreur de routage, et reçoit un 404.
+- **Caches** : un an pour `/assets/`, dont les noms changent avec le contenu ; le reste est revalidé à chaque visite, donc un déploiement se voit au rechargement.
+- **`/healthz`** répond aux sondes. Les logs sont en JSON, sans les paramètres d'URL : le retour de connexion y porte son code.
+
 ## Choix techniques
 
 - **Vite et React 19 avec le React Compiler** : démarrage instantané, et pas de `useMemo` ni `useCallback` écrits à la main, le compilateur s'en charge.
@@ -135,4 +151,4 @@ Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et z
 pwsh -NoProfile -File scripts/test.ps1 -E2E
 ```
 
-`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev. Le scénario `openapi` génère à côté le back de template-dotnet (son dernier tag, dépôt voisin `../template-dotnet`), passe les mêmes contrôles, puis régénère le client : il doit être identique au client livré. Il est joué sans `auth`, puis avec `forward-auth`, `oidc`, et `oidc` avec `google`. Le scénario `update`, sur un clone du dépôt, crée un front relié au back, change le template dans la variante `api: openapi`, puis vérifie que ce changement arrive par `copier update` sans `--data`. Enfin, chaque valeur non implémentée ou incompatible des questions de liaison est refusée.
+`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev. Il construit aussi l'image (Docker requis), avec et sans `api: openapi`, et la lance en lecture seule : routes, fichiers absents, caches, `/config.js` absent puis monté, logs. Le scénario `openapi` génère à côté le back de template-dotnet (son dernier tag, dépôt voisin `../template-dotnet`), passe les mêmes contrôles, puis régénère le client : il doit être identique au client livré. Il est joué sans `auth`, puis avec `forward-auth`, `oidc`, et `oidc` avec `google`. Le scénario `update`, sur un clone du dépôt, crée un front relié au back, change le template dans la variante `api: openapi`, puis vérifie que ce changement arrive par `copier update` sans `--data`. Enfin, chaque valeur non implémentée ou incompatible des questions de liaison est refusée.

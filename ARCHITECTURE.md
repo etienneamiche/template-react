@@ -8,7 +8,7 @@ Un template Copier : `copier copy` écrit dans le `frontend/` d'un projet harnes
 |---|---|
 | `copier.yml` | Questions (`project_name`, `theme`, `port`), questions de liaison, enregistrées (`has_backend`, `api`, `back_port`, `auth`, `google`), et leurs refus, fichiers jamais écrasés (`_skip_if_exists`) |
 | `template/` | Le contenu copié ; un fichier en `.jinja` reçoit les réponses, les autres sont copiés tels quels |
-| `scripts/test.ps1` | Génère un projet par thème dans un dossier temporaire et y lance tous les contrôles ; puis un projet `api: openapi` à côté du back de template-dotnet, dont le client régénéré doit égaler le client livré, pour chaque valeur d'`auth`, avec et sans `google` ; puis le scénario `update`, où un changement de la variante `api: openapi` doit arriver par `copier update` sans `--data` |
+| `scripts/test.ps1` | Génère un projet par thème dans un dossier temporaire et y lance tous les contrôles ; puis un projet `api: openapi` à côté du back de template-dotnet, dont le client régénéré doit égaler le client livré, pour chaque valeur d'`auth`, avec et sans `google` ; puis le scénario `update`, où un changement de la variante `api: openapi` doit arriver par `copier update` sans `--data`. Construit et lance l'image, avec et sans `api: openapi` |
 
 ## Composants
 
@@ -21,6 +21,7 @@ Le front généré suit le module `react` du harness :
 - **`src/features/contact/`** : un formulaire react-hook-form et zod, avec son schéma et ses tests, comme modèle de feature. Avec `api: openapi`, `contact.queries.ts` l'envoie à l'API et traduit sa réponse : envoyé, erreurs par champ, refus par une règle de l'API (422), ou échec.
 - **`src/api/generated/`** (`api: openapi`) : le client généré par Orval depuis `../backend/openapi.json` (`orval.config.ts`), jamais modifié à la main.
 - **`src/i18n/`** : react-i18next, clés typées ; un espace de noms par feature, plus `common` pour l'enveloppe et les pages de `src/routes/` (propre à l'app) et `app` pour les pages de `src/app/` (suit le template). Les messages de zod en français.
+- **`Dockerfile`, `nginx.conf`** : l'image du front, les fichiers statiques du build servis par nginx sans droits root. Elle se construit depuis `frontend/` seul et n'embarque pas `/config.js`, que chaque environnement fournit.
 - **`@marblestudio/ui`** : composants et thème, installés depuis npm.
 
 ## Données
