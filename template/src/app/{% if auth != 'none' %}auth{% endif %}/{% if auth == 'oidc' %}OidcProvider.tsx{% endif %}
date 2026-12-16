@@ -31,8 +31,10 @@ export function OidcProvider({
   );
 }
 
-/** Back from Authentik: the page the user had asked for, without the parameters of the sign-in. */
+/** Back from Authentik: the page the user had asked for, without the parameters of the sign-in. They
+    act as themselves: another user may have signed in. */
 function returnToPage(user: User | undefined): void {
+  forgetImpersonated();
   const page = typeof user?.state === 'string' ? user.state : '/';
   window.history.replaceState({}, '', page);
 }
@@ -82,7 +84,9 @@ function SignedIn({ children }: { children: ReactNode }) {
       </OidcContext>
     );
   }
-  if (auth.isLoading) {
+  // The sign-in page stays while the browser leaves for Authentik: if it fails, the focus is still there.
+  const signingIn = auth.activeNavigator === 'signinRedirect';
+  if (auth.isLoading && !signingIn) {
     return (
       <main className="grid min-h-dvh content-center px-6 py-8">
         <p role="status" className="text-center text-muted-foreground">
@@ -95,5 +99,5 @@ function SignedIn({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  return <SignInPage failure={failure} onSignIn={signIn} />;
+  return <SignInPage pending={signingIn} failure={failure} onSignIn={signIn} />;
 }

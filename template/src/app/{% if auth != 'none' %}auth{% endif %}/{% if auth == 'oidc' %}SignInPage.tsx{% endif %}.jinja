@@ -6,13 +6,23 @@ import { GoogleLogo } from './GoogleLogo';
 
 /** The first page of a user who is not signed in. The passwords are typed at Authentik, never here. */
 export function SignInPage({
+  pending,
   failure,
   onSignIn,
 }: {
+  pending: boolean;
   failure: string | undefined;
   onSignIn: (source?: string) => void;
 }) {
   const { t } = useTranslation('app');
+  const button = {
+    // Not `disabled`, which would drop the focus.
+    'aria-disabled': pending,
+    className: 'aria-disabled:opacity-60',
+  };
+  const signIn = (source?: string) => {
+    if (!pending) onSignIn(source);
+  };
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-sm content-center gap-6 px-6 py-8">
       <div className="grid gap-2 text-center">
@@ -25,14 +35,19 @@ export function SignInPage({
         </Alert>
       )}
       <div className="grid gap-3">
-        <Button onClick={() => onSignIn()}>{t('auth.signIn.action')}</Button>
+        <Button {...button} onClick={() => signIn()}>
+          {t('auth.signIn.action')}
+        </Button>
 {%- if google %}
-        <Button variant="outline" onClick={() => onSignIn('google')}>
+        <Button {...button} variant="outline" onClick={() => signIn('google')}>
           <GoogleLogo />
           {t('auth.signIn.google')}
         </Button>
 {%- endif %}
       </div>
+      <p role="status" className="h-5 text-center text-muted-foreground text-sm">
+        {pending && t('auth.signIn.signingIn')}
+      </p>
     </main>
   );
 }

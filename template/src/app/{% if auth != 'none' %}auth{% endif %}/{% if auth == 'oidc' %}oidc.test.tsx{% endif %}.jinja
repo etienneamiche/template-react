@@ -104,7 +104,7 @@ describe('sign-in page', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Se connecter' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("La connexion n'a pas abouti.");
-    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toHaveFocus();
   });
 
   it('says when Authentik refused, and does not handle its answer a second time', async () => {
@@ -112,6 +112,19 @@ describe('sign-in page', () => {
     renderApp({ ...settings });
     expect(await screen.findByRole('alert')).toHaveTextContent("La connexion n'a pas abouti.");
     expect(window.location.search).toBe('');
+  });
+
+  it('opens the page asked for after the sign-in, as oneself', async () => {
+    window.history.replaceState({}, '', '/?code=code&state=state');
+    sessionStorage.setItem('impersonated-user', 'alice');
+    const signinCallback = vi
+      .spyOn(UserManager.prototype, 'signinCallback')
+      .mockResolvedValue({ state: '/contact?subject=bug' } as User);
+    renderApp({ ...settings });
+    expect(await screen.findByRole('button', { name: 'Compte de Dev Local' })).toBeVisible();
+    expect(window.location.pathname + window.location.search).toBe('/contact?subject=bug');
+    expect(sessionStorage.getItem('impersonated-user')).toBeNull();
+    signinCallback.mockRestore();
   });
 
   it('is skipped in local, without settings: the API signs in its own user', async () => {
@@ -148,6 +161,23 @@ describe('signed in', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Se déconnecter' }));
     expect(signoutRedirect).toHaveBeenCalledOnce();
     expect(sessionStorage.getItem('impersonated-user')).toBeNull();
+  });
+
+  it('says when the sign-out did not reach Authentik', async () => {
+    signedIn();
+    // As the library does: the tokens are forgotten first, then Authentik is asked.
+    signoutRedirect.mockImplementation(async function (this: UserManager) {
+      await this.removeUser();
+      throw new TypeError('Failed to fetch');
+    });
+    renderApp({ ...settings });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Compte de Dev Local' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Se déconnecter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Vous êtes déconnecté de cette app, mais/,
+    );
+    expect(screen.getByRole('heading', { name: 'Connexion' })).toBeVisible();
   });
 
   it('keeps the page when the session expires, and signs in to come back to it', async () => {

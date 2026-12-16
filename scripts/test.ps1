@@ -161,10 +161,11 @@ try {
     copier copy --quiet --defaults --vcs-ref $versionA `
       --data 'project_name=demo-update' --data 'port=5290' `
       --data 'has_backend=true' --data 'api=openapi' --data 'back_port=5291' `
+      --data 'auth=oidc' --data 'google=true' `
       $clone $frontend
   }
   $answers = Get-Content -LiteralPath (Join-Path $frontend '.copier-answers.react.yml') -Raw
-  foreach ($answer in 'has_backend: true', 'api: openapi', 'back_port: 5291', 'auth: none') {
+  foreach ($answer in 'has_backend: true', 'api: openapi', 'back_port: 5291', 'auth: oidc', 'google: true') {
     if (-not $answers.Contains($answer)) { throw "the answers file does not record $answer" }
   }
   Invoke-Step 'commit of the project' {
