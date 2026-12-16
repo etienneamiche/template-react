@@ -2,12 +2,13 @@ import { Alert, AlertDescription, AlertTitle, Button } from '@marblestudio/ui';
 import { useTranslation } from 'react-i18next';
 import { ApiStatusError } from './auth.queries';
 import { getImpersonatedId, stopImpersonating } from './impersonation';
-import { reloadPage } from './reloadPage';
+import { useSignInAgain } from './useSignInAgain';
 
 /** Why the current user could not be read, and the way out: sign in, act as oneself again (the API
     refuses the impersonated user: 400, 403 or 501), or try again. */
 export function AuthError({ error, onRetry }: { error: Error; onRetry: () => void }) {
   const { t } = useTranslation('app');
+  const signInAgain = useSignInAgain();
   const status = error instanceof ApiStatusError ? error.status : undefined;
 
   const reason =
@@ -17,7 +18,7 @@ export function AuthError({ error, onRetry }: { error: Error; onRetry: () => voi
         ? 'impersonationRefused'
         : 'failed';
   const action = {
-    signedOut: reloadPage,
+    signedOut: signInAgain,
     impersonationRefused: stopImpersonating,
     failed: onRetry,
   }[reason];

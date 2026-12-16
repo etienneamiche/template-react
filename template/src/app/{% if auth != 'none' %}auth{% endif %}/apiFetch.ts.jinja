@@ -1,12 +1,19 @@
 import { getImpersonatedId } from './impersonation';
+{%- if auth == 'oidc' %}
+import { getAccessToken } from './oidc';
+{%- endif %}
 import { expireSession } from './session';
 
-/** Every call of the generated client goes through here (orval.config.ts): it adds the impersonated
+/** Every call of the generated client goes through here (orval.config.ts): it adds {% if auth == 'oidc' %}the token and {% endif %}the impersonated
     user, and notices that the session of the user has expired. */
 export async function apiFetch<T>(url: string, options: RequestInit): Promise<T> {
   const headers = new Headers(options.headers);
   const impersonated = getImpersonatedId();
   if (impersonated) headers.set('X-Impersonate-User', impersonated);
+{%- if auth == 'oidc' %}
+  const token = await getAccessToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+{%- endif %}
 
   // Without a session, the proxy redirects to the sign-in page, on another origin: following it would
   // fail like a lost network. Left as it is, the redirection says that the user must sign in again.

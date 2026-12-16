@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Whether an answer of the API said that the user is no longer signed in. Outside React: apiFetch
-    sets it. Only a reload of the page brings it back, through the sign-in of Authentik. */
+    sets it. Only the sign-in of Authentik brings it back, which loads the page again. */
 let expired = false;
 const listeners = new Set<() => void>();
 

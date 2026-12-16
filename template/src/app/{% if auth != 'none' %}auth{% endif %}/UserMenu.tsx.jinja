@@ -7,20 +7,26 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@marblestudio/ui';
-import { ChevronDownIcon, UserCogIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ChevronDownIcon, {% if auth == 'oidc' %}LogOutIcon, {% endif %}UserCogIcon } from 'lucide-react';
+import { {% if auth == 'oidc' %}use, {% endif %}useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ImpersonateDialog } from './ImpersonateDialog';
 import { impersonatePermission } from './impersonatePermission';
+{%- if auth == 'oidc' %}
+import { OidcContext } from './oidcContext';
+{%- endif %}
 import { useCan } from './useCan';
 import { useCurrentUser } from './useCurrentUser';
 
-/** Who is signed in, and "act as" for those who may. Acting as another never gives that permission:
+/** Who is signed in, {% if auth == 'oidc' %}signing out, {% endif %}and "act as" for those who may. Acting as another never gives that permission:
     the way back is in the banner. */
 export function UserMenu() {
   const { t } = useTranslation('app');
   const { name, email } = useCurrentUser();
   const canImpersonate = useCan(impersonatePermission);
+{%- if auth == 'oidc' %}
+  const oidc = use(OidcContext);
+{%- endif %}
   const [choosing, setChoosing] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -46,6 +52,17 @@ export function UserMenu() {
               </DropdownMenuItem>
             </>
           )}
+{%- if auth == 'oidc' %}
+          {oidc && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={oidc.signOut}>
+                <LogOutIcon aria-hidden="true" />
+                {t('auth.signOut')}
+              </DropdownMenuItem>
+            </>
+          )}
+{%- endif %}
         </DropdownMenuContent>
       </DropdownMenu>
       <ImpersonateDialog

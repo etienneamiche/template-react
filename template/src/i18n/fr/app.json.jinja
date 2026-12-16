@@ -18,6 +18,21 @@
   "auth": {
     "loading": "Chargement de votre compte…",
     "menu": "Compte de {{ '{{name}}' }}",
+{%- if auth == 'oidc' %}
+    "signOut": "Se déconnecter",
+    "signIn": {
+      "title": "Connexion",
+      "text": "Connectez-vous pour ouvrir l'app.",
+      "action": "Se connecter",
+{%- if google %}
+      "google": "Se connecter avec Google",
+{%- endif %}
+      "signingIn": "Connexion…",
+      "signingOut": "Déconnexion…",
+      "failed": "La connexion n'a pas abouti. Réessayez ; si le problème continue, signalez-le.",
+      "signOutFailed": "Vous êtes déconnecté de cette app, mais votre session Authentik est peut-être encore ouverte. Sur un ordinateur partagé, fermez le navigateur."
+    },
+{%- endif %}
     "signedOut": {
       "title": "Vous n'êtes pas connecté",
       "text": "Connectez-vous pour ouvrir l'app.",

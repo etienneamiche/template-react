@@ -16,6 +16,11 @@ export function startImpersonating(id: string): void {
 
 /** Acts as oneself again. */
 export function stopImpersonating(): void {
-  sessionStorage.removeItem(key);
+  forgetImpersonated();
   reloadPage();
+}
+
+/** For the next user to sign in from this tab: nobody is impersonated any more. */
+export function forgetImpersonated(): void {
+  sessionStorage.removeItem(key);
 }
