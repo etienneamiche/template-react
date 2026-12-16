@@ -9,7 +9,7 @@
   chromium). Then checks that a new route typechecks without the dev server. The openapi scenario
   generates the backend of template-dotnet next to a front with has_backend=true and api=openapi:
   the same checks, then the client generated again from ../backend/openapi.json must equal the
-  shipped one, file by file. The update scenario checks that the answers linking the front to the
+  shipped one, file by file, with auth=none and auth=forward-auth. The update scenario checks that the answers linking the front to the
   backend are recorded: a change of the template in the api: openapi variant reaches a front updated
   without --data. Last, each value of these questions that is not implemented yet, or that does not
   go with the others, is refused. The react module of the harness
@@ -81,47 +81,51 @@ foreach ($t in $Theme) {
 }
 
 # api: openapi, with the backend of template-dotnet (its latest tag) in backend/: the front passes its
-# checks, and its client generated again from backend/openapi.json is the one the template ships.
-Write-Host '== openapi' -ForegroundColor Yellow
-$project = Join-Path $root 'demo-openapi'
-$frontend = Join-Path $project 'frontend'
-try {
-  if (-not (Test-Path -LiteralPath (Join-Path $Dotnet 'copier.yml'))) { throw "template-dotnet not found: $Dotnet" }
-  if (Test-Path $project) { Remove-Item -Recurse -Force $project }
-  New-Item -ItemType Directory -Force (Join-Path $project '.harness/modules/react') | Out-Null
-  Copy-Item -LiteralPath $module (Join-Path $project '.harness/modules/react/biome.json')
-  Invoke-Step 'git init' { git init --quiet $project }
-  Invoke-Step 'copier copy of template-dotnet' {
-    copier copy --quiet --defaults --data 'project_name=demo-openapi' --data 'port=5291' --data 'has_frontend=true' `
-      $Dotnet (Join-Path $project 'backend')
-  }
-  Invoke-Step 'copier copy' {
-    copier copy --quiet --defaults --vcs-ref HEAD `
-      --data 'project_name=demo-openapi' --data 'port=5290' `
-      --data 'has_backend=true' --data 'api=openapi' --data 'back_port=5291' `
-      $template $frontend
-  }
-  Push-Location $frontend
+# checks, and its client generated again from backend/openapi.json is the one the template ships. With
+# and without auth, which changes the API, the client and the shell of the app.
+foreach ($auth in 'none', 'forward-auth') {
+  Write-Host "== openapi, auth: $auth" -ForegroundColor Yellow
+  $project = Join-Path $root "demo-openapi-$auth"
+  $frontend = Join-Path $project 'frontend'
   try {
-    Invoke-Step 'pnpm install' { pnpm install --silent }
-    Invoke-Step 'lint' { pnpm lint }
-    Invoke-Step 'typecheck' { pnpm typecheck }
-    Invoke-Step 'test' { pnpm test }
-    Invoke-Step 'build' { pnpm build }
-    $read = { Get-ChildItem 'src/api' -Recurse -File | Sort-Object FullName | ForEach-Object { "$([IO.Path]::GetRelativePath($frontend, $_.FullName)) $((Get-FileHash -LiteralPath $_.FullName).Hash)" } }
-    $shipped = (& $read) -join "`n"
-    Invoke-Step 'api:generate' { pnpm --silent api:generate }
-    if (((& $read) -join "`n") -cne $shipped) {
-      throw 'the client generated from backend/openapi.json differs from the shipped one: copy src/api/generated of a generated project to the template'
+    if (-not (Test-Path -LiteralPath (Join-Path $Dotnet 'copier.yml'))) { throw "template-dotnet not found: $Dotnet" }
+    if (Test-Path $project) { Remove-Item -Recurse -Force $project }
+    New-Item -ItemType Directory -Force (Join-Path $project '.harness/modules/react') | Out-Null
+    Copy-Item -LiteralPath $module (Join-Path $project '.harness/modules/react/biome.json')
+    Invoke-Step 'git init' { git init --quiet $project }
+    Invoke-Step 'copier copy of template-dotnet' {
+      copier copy --quiet --defaults --data 'project_name=demo-openapi' --data 'port=5291' --data 'has_frontend=true' --data "auth=$auth" `
+        $Dotnet (Join-Path $project 'backend')
     }
-    Write-Host '    src/api/generated equals the client generated again'
-  } finally {
-    Pop-Location
+    Invoke-Step 'copier copy' {
+      copier copy --quiet --defaults --vcs-ref HEAD `
+        --data 'project_name=demo-openapi' --data 'port=5290' `
+        --data 'has_backend=true' --data 'api=openapi' --data 'back_port=5291' --data "auth=$auth" `
+        $template $frontend
+    }
+    Push-Location $frontend
+    try {
+      Invoke-Step 'pnpm install' { pnpm install --silent }
+      Invoke-Step 'lint' { pnpm lint }
+      Invoke-Step 'typecheck' { pnpm typecheck }
+      Invoke-Step 'test' { pnpm test }
+      Invoke-Step 'build' { pnpm build }
+      if ($E2E) { Invoke-Step 'e2e' { pnpm test:e2e } }
+      $read = { Get-ChildItem 'src/api' -Recurse -File | Sort-Object FullName | ForEach-Object { "$([IO.Path]::GetRelativePath($frontend, $_.FullName)) $((Get-FileHash -LiteralPath $_.FullName).Hash)" } }
+      $shipped = (& $read) -join "`n"
+      Invoke-Step 'api:generate' { pnpm --silent api:generate }
+      if (((& $read) -join "`n") -cne $shipped) {
+        throw 'the client generated from backend/openapi.json differs from the shipped one: copy src/api/generated of a generated project to the template'
+      }
+      Write-Host '    src/api/generated equals the client generated again'
+    } finally {
+      Pop-Location
+    }
+    Write-Host '  ok' -ForegroundColor Green
+  } catch {
+    Write-Host "  $_" -ForegroundColor Red
+    $failed += "openapi, auth: $auth"
   }
-  Write-Host '  ok' -ForegroundColor Green
-} catch {
-  Write-Host "  $_" -ForegroundColor Red
-  $failed += 'openapi'
 }
 
 # The answers linking the front to the backend are recorded, not hidden: copier update renders the old
@@ -190,7 +194,8 @@ $refused = @(
   @{ Data = @('has_backend=true', 'api=none'); Reason = 'va avec api: openapi' }
   @{ Data = @('api=graphql'); Reason = 'api vaut none ou openapi' }
   @{ Data = @('has_backend=true', 'api=openapi', 'back_port=80'); Reason = "port d'API entre 1024 et 65535" }
-  @{ Data = @('auth=oidc'); Reason = 'Seul auth: none' }
+  @{ Data = @('has_backend=true', 'api=openapi', 'auth=oidc'); Reason = 'auth vaut none ou forward-auth' }
+  @{ Data = @('auth=forward-auth'); Reason = 'auth va avec api: openapi' }
 )
 foreach ($case in $refused) {
   $target = Join-Path $root 'refused'

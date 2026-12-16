@@ -17,7 +17,7 @@ En interactif, garder les valeurs par défaut des questions de liaison (`has_bac
 
 Le front lit sa config Biome dans `../.harness/modules/react/biome.json` : il vit dans le `frontend/` d'un projet harnessé, pas seul.
 
-Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, le client `src/api/` (`api: openapi`), les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
+Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, le client `src/api/` (`api: openapi`), les permissions `src/permissions.ts` (`auth`), les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
 
 ## Options
 
@@ -34,7 +34,7 @@ Les questions de liaison relient les briques entre elles ; `services` les passe 
 | `has_backend` | `false` (défaut) · `true` | Le projet a un back dans `backend/` (template-dotnet) ; va avec `api: openapi` |
 | `api` | `none` (défaut) · `openapi` | `openapi` : client de l'API généré par Orval, TanStack Query, proxy `/api` vers le back (voir « Avec `api: openapi` ») |
 | `back_port` | entier de 1024 à 65535 | Port de l'API en local, vers lequel `pnpm dev` et `pnpm preview` relaient `/api` (5080 par défaut). Posée seulement avec `has_backend: true` |
-| `auth` | `none` | Les autres valeurs sont refusées |
+| `auth` | `none` (défaut) · `forward-auth` | Utilisateur courant, permissions et impersonation (voir « Avec `auth` »). La même valeur que le back ; va avec `api: openapi`. Se choisit à la création. `oidc` est refusé pour l'instant |
 
 `has_backend: true` et `api: openapi` vont ensemble : l'un sans l'autre est refusé. Ces réponses sont enregistrées dans `.copier-answers.react.yml` : `copier update` les reprend sans `--data`, et rend avec elles l'ancienne et la nouvelle version de sa fusion. Un projet créé avant v0.4.0 ne les a pas. L'ancien rendu de la fusion ne lit que le fichier de réponses : sans elles, il part de leurs valeurs par défaut. Une mise à jour sans elles enregistrerait `has_backend: false` et `api: none` sans rien signaler, et les mises à jour suivantes ne feraient plus évoluer la partie reliée au back. Les repasser par `--data` seulement ne suffit pas non plus : l'ancien rendu reste sans back, et les fichiers reliés au back peuvent tous être en conflit. Un front seul n'a rien à faire : ses réponses valent leur défaut. Pour un front relié à un back, avant la première mise à jour, les insérer donc à la main dans le fichier de réponses (malgré son en-tête, c'est le seul cas où le modifier), à la place où Copier les écrit : les clés en `_` restent en tête, puis `api: openapi`, `auth: none`, `back_port: <port de l'API passé à la création, 5080 par défaut>` et `has_backend: true`, avant `port`. Puis committer : la fusion est alors juste. Si un conflit apparaît sur le fichier de réponses, garder le côté « after updating ».
 
@@ -66,6 +66,26 @@ frontend/
 ```
 
 `openapi.json` est écrit par le build du back (template-dotnet v0.3.0 ou plus). Après un changement de l'API : `pnpm api:generate`, puis le compilateur signale ce qui casse. Le formulaire de contact envoie alors son message à `POST /api/contact/messages` : les erreurs de validation de l'API (Problem Details) s'affichent sur leurs champs, un refus par une règle (422) en notification avec son motif, une panne en notification qui invite à réessayer. Dans les tests, l'API est simulée par MSW : chaque test donne ses réponses, une requête sans réponse prévue fait échouer le test. En local, `pnpm dev` relaie `/api` vers `http://localhost:<back_port>` : le front appelle sa propre origine, sans CORS ni adresse du back dans le code.
+
+### Avec `auth`
+
+```
+frontend/src/
+├── permissions.ts             les permissions de l'app, les mêmes que Shared/Permissions.cs du back
+└── app/auth/
+    ├── AuthProvider.tsx       lit /api/me avant d'afficher l'app
+    ├── useCan.ts              useCan(permissions.contact.send) : masquer ce qui n'est pas permis
+    ├── RequirePermission.tsx  une page réservée à une permission
+    ├── UserMenu.tsx           le nom de l'utilisateur, et « Naviguer en tant que… »
+    ├── ImpersonationBanner.tsx
+    └── apiFetch.ts            le point de passage de chaque appel du client généré
+```
+
+- **L'utilisateur et ses permissions viennent de `GET /api/me`** (template-dotnet v0.5.0 ou plus), jamais d'un en-tête ni d'un jeton lu par le front. L'app ne s'affiche qu'une fois l'utilisateur connu. Sans la permission `Contact.Send`, l'exemple masque les liens vers le formulaire et affiche « Accès refusé » à qui suit un lien. Masquer sert à l'utilisateur : c'est l'API qui refuse.
+- **`forward-auth`** : Traefik exige la session Authentik avant de servir l'app, le front ne contient donc ni page de connexion ni jeton. Quand la session expire, le proxy redirige l'appel d'API vers Authentik : `apiFetch` ne suit pas cette redirection et la traite comme un 401. Un bandeau propose alors de se reconnecter, en rechargeant la page, sans effacer ce que l'utilisateur écrivait. Il n'y a pas encore de lien de déconnexion : il dépend d'Authentik, en phase 11.
+- **« Naviguer en tant que… »** apparaît avec la permission `Users.Impersonate` et cherche dans `GET /api/users`. Le choix est gardé dans l'onglet (`sessionStorage`), `apiFetch` l'envoie à chaque appel (`X-Impersonate-User`), et la page se recharge : rien de l'utilisateur précédent ne reste à l'écran ni en cache. Un bandeau permanent donne les deux noms et le retour à soi.
+- **Dans les tests**, `src/test/server.ts` connecte `testUser`, avec toutes les permissions de `src/permissions.ts` et `Users.Impersonate` ; un test qui en veut un autre répond lui-même à `/api/me`.
+- **`auth` se choisit à la création** : les routes et le client généré ne sont jamais réécrits par une mise à jour. Changer la réponse d'un front existant ne suffit pas : `typecheck` échoue, car `src/app/auth/` arrive sans le client dont il a besoin. Pour terminer : passer d'abord le back à la même valeur (README de template-dotnet) et le compiler, lancer `pnpm api:generate`, puis reprendre d'un front neuf ce que la mise à jour ne touche pas : `UserMenu` dans `src/routes/__root.tsx`, `useCan` et `RequirePermission` dans les routes, et les réponses 401 et 403 dans les `*.queries.ts`.
 
 L'accueil mène au formulaire de contact : c'est un exemple vivant des conventions (route, paramètre d'URL typé, formulaire, traductions, tests), à remplacer par la première vraie feature.
 
@@ -103,4 +123,4 @@ Le build tient en un paquet d'environ 170 ko compressés, surtout React DOM et z
 pwsh -NoProfile -File scripts/test.ps1 -E2E
 ```
 
-`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev. Le scénario `openapi` génère à côté le back de template-dotnet (son dernier tag, dépôt voisin `../template-dotnet`), passe les mêmes contrôles, puis régénère le client : il doit être identique au client livré. Le scénario `update`, sur un clone du dépôt, crée un front relié au back, change le template dans la variante `api: openapi`, puis vérifie que ce changement arrive par `copier update` sans `--data`. Enfin, chaque valeur non implémentée ou incompatible des questions de liaison est refusée.
+`scripts/test.ps1` génère un projet par thème dans un dossier temporaire, avec les changements non commités, puis lance lint, types, tests, build et, avec `-E2E`, Playwright. Il vérifie aussi qu'une route ajoutée passe `typecheck` sans serveur de dev. Le scénario `openapi` génère à côté le back de template-dotnet (son dernier tag, dépôt voisin `../template-dotnet`), passe les mêmes contrôles, puis régénère le client : il doit être identique au client livré. Il est joué sans `auth`, puis avec `forward-auth`. Le scénario `update`, sur un clone du dépôt, crée un front relié au back, change le template dans la variante `api: openapi`, puis vérifie que ce changement arrive par `copier update` sans `--data`. Enfin, chaque valeur non implémentée ou incompatible des questions de liaison est refusée.

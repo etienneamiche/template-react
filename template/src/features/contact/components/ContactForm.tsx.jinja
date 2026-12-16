@@ -60,7 +60,11 @@ export function ContactForm({ subject }: { subject?: Subject | undefined }) {
               } else if (outcome.kind === 'invalid') {
                 for (const { field, message } of outcome.errors) form.setError(field, { message });
                 for (const message of outcome.others) toast.error(message);
+{%- if auth != 'none' %}
+              } else if (outcome.kind === 'refused') {
+{%- else %}
               } else {
+{%- endif %}
                 toast.error(outcome.reason ?? t('refused'));
               }
             } catch {

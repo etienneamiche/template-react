@@ -1,7 +1,14 @@
 import { Toaster } from '@marblestudio/ui';
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+{%- if auth != 'none' %}
+import { UserMenu } from '@/app/auth/UserMenu';
+import { useCan } from '@/app/auth/useCan';
+{%- endif %}
 import { useConfig } from '@/app/useConfig';
+{%- if auth != 'none' %}
+import { permissions } from '@/permissions';
+{%- endif %}
 
 export const Route = createRootRoute({ component: RootLayout });
 
@@ -11,6 +18,9 @@ const navLink =
 function RootLayout() {
   const { t } = useTranslation();
   const { environment } = useConfig();
+{%- if auth != 'none' %}
+  const canContact = useCan(permissions.contact.send);
+{%- endif %}
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b">
@@ -22,9 +32,18 @@ function RootLayout() {
           <Link to="/" className={navLink}>
             {t('nav.home')}
           </Link>
+{%- if auth != 'none' %}
+          {canContact && (
+            <Link to="/contact" className={navLink}>
+              {t('nav.contact')}
+            </Link>
+          )}
+          <UserMenu />
+{%- else %}
           <Link to="/contact" className={navLink}>
             {t('nav.contact')}
           </Link>
+{%- endif %}
         </nav>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8">

@@ -17,11 +17,22 @@ export type FieldError = { field: Field; message: string };
 /** The outcome of a send, each expected case with what the user needs to see:
     - sent;
     - invalid: the validation of the API refused fields, and maybe gave messages tied to no field;
+{%- if auth != 'none' %}
+    - refused: a rule of the API refused the message (422), with its reason when it gives one, or
+      the user no longer has the permission (403);
+    - signedOut: the session expired (401). The banner of AuthProvider says so. */
+{%- else %}
     - refused: a rule of the API refused the message (422), with its reason when it gives one. */
+{%- endif %}
 export type SendOutcome =
   | { kind: 'sent' }
   | { kind: 'invalid'; errors: FieldError[]; others: string[] }
+{%- if auth != 'none' %}
+  | { kind: 'refused'; reason: string | undefined }
+  | { kind: 'signedOut' };
+{%- else %}
   | { kind: 'refused'; reason: string | undefined };
+{%- endif %}
 
 const fields: readonly Field[] = ['name', 'email', 'subject', 'message', 'consent'];
 
@@ -59,6 +70,12 @@ export function useSendContactMessage() {
           if (outcome.errors.length > 0 || outcome.others.length > 0) return outcome;
           break;
         }
+{%- if auth != 'none' %}
+        case 401:
+          return { kind: 'signedOut' };
+        case 403:
+          return { kind: 'refused', reason: undefined };
+{%- endif %}
         case 422:
           return { kind: 'refused', reason: response.data.title ?? undefined };
       }

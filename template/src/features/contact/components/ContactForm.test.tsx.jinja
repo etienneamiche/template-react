@@ -147,7 +147,28 @@ describe('ContactForm', () => {
     );
   });
 
-  it('says the send failed when the API fails', async () => {
+{% if auth != 'none' %}  it('says the message is refused to a user who lost the permission', async () => {
+    answer(403, { title: 'Forbidden', status: 403 });
+    renderForm('bug');
+
+    await fillValidMessage();
+
+    expect(await screen.findByText("Ce message n'a pas été accepté.")).toBeInTheDocument();
+  });
+
+  it('leaves an expired session to the banner, and keeps what was typed', async () => {
+    const received = answer(401, {});
+    renderForm('bug');
+
+    await fillValidMessage();
+
+    await waitFor(() => expect(received).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Envoyer' })).toBeEnabled());
+    expect(screen.queryByText("L'envoi a échoué. Réessayez dans un instant.")).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Nom' })).toHaveValue('Ada');
+  });
+
+{% endif %}  it('says the send failed when the API fails', async () => {
     answer(500, { title: 'An error occurred while processing your request.', status: 500 });
     renderForm('bug');
 
