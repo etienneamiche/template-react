@@ -69,7 +69,7 @@
     "(^|/)stylecop\\.json$",
     "(^|/)tsconfig[^/]*\\.json$",
     "(^|/)pyrightconfig\\.json$",
-    "^backend/Directory\\.Build\\.props$",
+    "^(backend|dotnet)/Directory\\.Build\\.props$",
     "(^|/)\\.sops\\.yaml$",
     "(^|/)\\.gitleaks\\.toml$",
     "^\\.gitignore$",
