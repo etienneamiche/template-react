@@ -74,10 +74,13 @@ function Test-Image([string] $Tag, [switch] $Api) {
         $page = & $get '/'
         $script = [regex]::Match($page.Content, 'src="(/assets/[^"]+\.js)"').Groups[1].Value
         if (-not $script) { throw 'the page does not load a script of /assets/' }
-        # The source maps are in the image, but neither announced nor served.
-        docker exec $container test -f "/usr/share/nginx/html$script.map"
-        if ($LASTEXITCODE -ne 0) { throw "the image has no source map for $script" }
-        if ((& $get $script).Content.Contains('sourceMappingURL')) { throw "$script points to its source map" }
+        # The source maps are in the image, but no shipped file points to them, and nginx does not serve them.
+        $maps = docker exec $container find /usr/share/nginx/html -name '*.map'
+        if ($LASTEXITCODE -ne 0) { throw "the files of the image cannot be listed ($LASTEXITCODE)" }
+        if ("/usr/share/nginx/html$script.map" -cnotin $maps) { throw "the image has no source map for $script" }
+        # find fails when grep finds nothing: only its output counts.
+        $links = docker exec $container find /usr/share/nginx/html -type f ! -name '*.map' -exec grep -l sourceMappingURL '{}' ';'
+        if ($links) { throw "files of the image point to a source map: $($links -join ', ')" }
         # Path, expected status, expected Cache-Control (none for an error).
         $cases = @(
           , @('/', 200, 'no-cache')
