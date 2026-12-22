@@ -39,6 +39,11 @@ server {
   location /assets/ {
     try_files $uri =404;
   }
+  # The source maps stay in the image, next to the build they describe: they hold the source code of the app.
+  # This regex wins over the /assets/ prefix above: with ^~ on that prefix, the maps would be served.
+  location ~* \.map$ {
+    return 404;
+  }
   location = /config.js {
     try_files $uri =404;
   }

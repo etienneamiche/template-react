@@ -74,11 +74,16 @@ function Test-Image([string] $Tag, [switch] $Api) {
         $page = & $get '/'
         $script = [regex]::Match($page.Content, 'src="(/assets/[^"]+\.js)"').Groups[1].Value
         if (-not $script) { throw 'the page does not load a script of /assets/' }
+        # The source maps are in the image, but neither announced nor served.
+        docker exec $container test -f "/usr/share/nginx/html$script.map"
+        if ($LASTEXITCODE -ne 0) { throw "the image has no source map for $script" }
+        if ((& $get $script).Content.Contains('sourceMappingURL')) { throw "$script points to its source map" }
         # Path, expected status, expected Cache-Control (none for an error).
         $cases = @(
           , @('/', 200, 'no-cache')
           , @('/a/route/of/the/app?code=secret-code', 200, 'no-cache')
           , @($script, 200, 'public, max-age=31536000, immutable')
+          , @("$script.map", 404, '')
           , @('/assets/missing.js', 404, '')
           , @('/config.js', $(if ($config) { 200 } else { 404 }), $(if ($config) { 'no-cache' } else { '' }))
           if ($Api) { , @('/api', 404, ''); , @('/api/me', 404, '') }
