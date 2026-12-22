@@ -16,6 +16,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Source maps to read a production error. Hidden: no shipped file points to them, and nginx.conf refuses them.
+  build: { sourcemap: 'hidden' },
 {%- if api == 'openapi' %}
   // /api goes to the backend: the app calls its own origin, with no CORS and no backend URL.
   server: {
