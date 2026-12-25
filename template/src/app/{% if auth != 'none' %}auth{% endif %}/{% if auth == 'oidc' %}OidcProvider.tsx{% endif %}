@@ -8,7 +8,7 @@ import { setUpOidc } from './oidc';
 import { OidcContext } from './oidcContext';
 import { SignInPage } from './SignInPage';
 
-/** Signs the user in by Authentik before the app. Without settings (in local), the app opens at once:
+/** Signs the user in by Authelia before the app. Without settings (in local), the app opens at once:
     the API signs in its own fictitious user. */
 export function OidcProvider({
   settings,
@@ -22,7 +22,7 @@ export function OidcProvider({
   return (
     <OidcClientProvider
       userManager={manager}
-      // Authentik comes back to the home page: elsewhere, code and state are parameters of the app.
+      // Authelia comes back to the home page: elsewhere, code and state are parameters of the app.
       skipSigninCallback={window.location.pathname !== '/'}
       onSigninCallback={returnToPage}
     >
@@ -31,7 +31,7 @@ export function OidcProvider({
   );
 }
 
-/** Back from Authentik: the page the user had asked for, without the parameters of the sign-in. They
+/** Back from Authelia: the page the user had asked for, without the parameters of the sign-in. They
     act as themselves: another user may have signed in. */
 function returnToPage(user: User | undefined): void {
   forgetImpersonated();
@@ -84,7 +84,7 @@ function SignedIn({ children }: { children: ReactNode }) {
       </OidcContext>
     );
   }
-  // The sign-in page stays while the browser leaves for Authentik: if it fails, the focus is still there.
+  // The sign-in page stays while the browser leaves for Authelia: if it fails, the focus is still there.
   const signingIn = auth.activeNavigator === 'signinRedirect';
   if (auth.isLoading && !signingIn) {
     return (

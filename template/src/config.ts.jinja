@@ -5,7 +5,7 @@ import { z } from 'zod';
 const configSchema = z
   .object({
     environment: z.enum(['local', 'staging', 'production']),
-    /** The sign-in by Authentik: the same issuer and client as MarbleStudio:Auth of the API
+    /** The sign-in by Authelia: the same issuer and client as MarbleStudio:Auth of the API
         (Authority, Audience). Neither is a secret. */
     oidc: z
       .object({ authority: z.url({ protocol: /^https$/ }), clientId: z.string().min(1) })

@@ -12,8 +12,8 @@ const member = {
   impersonatedBy: null,
 };
 
-/** A simulated Authentik, which signs in at once: the pages it was asked for, in order. */
-async function simulateAuthentik(page: Page): Promise<URL[]> {
+/** A simulated Authelia, which signs in at once: the pages it was asked for, in order. */
+async function simulateAuthelia(page: Page): Promise<URL[]> {
   const asked: URL[] = [];
   await page.route('**/config.js', (route) =>
     route.fulfill({
@@ -75,7 +75,7 @@ async function simulateAuthentik(page: Page): Promise<URL[]> {
 }
 
 test('signs in, comes back to the page asked for, then signs out', async ({ page }) => {
-  const asked = await simulateAuthentik(page);
+  const asked = await simulateAuthelia(page);
   await page.goto('/contact?subject=bug');
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
 
@@ -96,8 +96,8 @@ test('signs in, comes back to the page asked for, then signs out', async ({ page
 });
 {%- if google %}
 
-test('asks Authentik for Google', async ({ page }) => {
-  const asked = await simulateAuthentik(page);
+test('asks Authelia for Google', async ({ page }) => {
+  const asked = await simulateAuthelia(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Se connecter avec Google' }).click();
   await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
@@ -108,7 +108,7 @@ test('asks Authentik for Google', async ({ page }) => {
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`sign-in page, without accessibility violations (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    await simulateAuthentik(page);
+    await simulateAuthelia(page);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

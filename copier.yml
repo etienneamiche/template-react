@@ -80,7 +80,7 @@ auth:
   validator: >-
     {% if auth not in ['none', 'forward-auth', 'oidc'] %}auth vaut none, forward-auth ou oidc.{% elif auth != 'none' and api != 'openapi' %}auth va avec api: openapi.{% endif %}
 
-# Bouton « Se connecter avec Google » de la page de connexion (auth: oidc). Il passe par Authentik : aucune
+# Bouton « Se connecter avec Google » de la page de connexion (auth: oidc). Sans effet avec Authelia (README) : aucune
 # clé Google dans l'app.
 google:
   type: bool
