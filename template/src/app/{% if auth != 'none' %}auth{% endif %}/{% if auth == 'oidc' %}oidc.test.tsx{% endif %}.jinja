@@ -11,7 +11,7 @@ import { OidcProvider } from './OidcProvider';
 import { setUpOidc } from './oidc';
 import { UserMenu } from './UserMenu';
 
-const authority = 'https://auth.example.test/application/o/app/';
+const authority = 'https://auth.example.test';
 
 // jsdom cannot leave the page: what Authelia would receive is checked here, the whole round trip in
 // e2e/signIn.spec.ts.
@@ -43,10 +43,10 @@ function signedIn({ expiresIn = 300, renewable = true } = {}) {
 function answerRenewal(answer: () => Response | Promise<Response>) {
   const renewals = vi.fn(answer);
   server.use(
-    http.get(`${authority}.well-known/openid-configuration`, () =>
-      HttpResponse.json({ issuer: authority, token_endpoint: `${authority}token/` }),
+    http.get(`${authority}/.well-known/openid-configuration`, () =>
+      HttpResponse.json({ issuer: authority, token_endpoint: `${authority}/api/oidc/token` }),
     ),
-    http.post(`${authority}token/`, renewals),
+    http.post(`${authority}/api/oidc/token`, renewals),
   );
   return renewals;
 }

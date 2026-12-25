@@ -84,7 +84,7 @@ auth:
 # clé Google dans l'app.
 google:
   type: bool
-  help: Bouton « Se connecter avec Google » (répondu par services)
+  help: Bouton « Se connecter avec Google », sans effet avec Authelia (répondu par services)
   default: false
   when: "{{ auth == 'oidc' }}"
   validator: "{% if google and auth != 'oidc' %}google va avec auth: oidc.{% endif %}"

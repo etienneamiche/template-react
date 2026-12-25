@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
-const authority = 'https://auth.example.test/application/o/app/';
+const authority = 'https://auth.example.test';
 
 const member = {
   id: 'alice',
@@ -12,7 +12,8 @@ const member = {
   impersonatedBy: null,
 };
 
-/** A simulated Authelia, which signs in at once: the pages it was asked for, in order. */
+/** A simulated Authelia, which signs in at once: the pages it was asked for, in order. Like the real
+    one, it offers no address to end its session. */
 async function simulateAuthelia(page: Page): Promise<URL[]> {
   const asked: URL[] = [];
   await page.route('**/config.js', (route) =>
@@ -30,13 +31,12 @@ async function simulateAuthelia(page: Page): Promise<URL[]> {
         headers,
         json: {
           issuer: authority,
-          authorization_endpoint: `${authority}authorize/`,
-          token_endpoint: `${authority}token/`,
-          end_session_endpoint: `${authority}end-session/`,
+          authorization_endpoint: `${authority}/api/oidc/authorization`,
+          token_endpoint: `${authority}/api/oidc/token`,
         },
       });
     }
-    if (url.pathname.endsWith('/token/')) {
+    if (url.pathname.endsWith('/token')) {
       const now = Math.floor(Date.now() / 1000);
       const claims = { iss: authority, sub: 'alice', aud: 'app', iat: now, exp: now + 300 };
       const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -52,12 +52,8 @@ async function simulateAuthelia(page: Page): Promise<URL[]> {
       });
     }
     asked.push(url);
-    const back = new URL(
-      url.searchParams.get('redirect_uri') ??
-        url.searchParams.get('post_logout_redirect_uri') ??
-        '',
-    );
-    if (url.pathname.endsWith('/authorize/')) back.searchParams.set('code', 'code');
+    const back = new URL(url.searchParams.get('redirect_uri') ?? '');
+    back.searchParams.set('code', 'code');
     const state = url.searchParams.get('state');
     if (state) back.searchParams.set('state', state);
     return route.fulfill({
@@ -82,6 +78,8 @@ test('signs in, comes back to the page asked for, then signs out', async ({ page
   await expect(page.getByRole('combobox', { name: 'Sujet' })).toContainText('Un problème');
   await expect(page).toHaveURL('/contact?subject=bug');
   expect(asked[0]?.searchParams.get('code_challenge_method')).toBe('S256');
+  // Without groups, the user would have no role.
+  expect(asked[0]?.searchParams.get('scope')?.split(' ')).toContain('groups');
 
   // A reload keeps the session of the tab.
   await page.reload();
@@ -89,8 +87,8 @@ test('signs in, comes back to the page asked for, then signs out', async ({ page
   await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
 
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
-  expect(asked[1]?.pathname).toContain('/end-session/');
-  expect(asked[1]?.searchParams.get('id_token_hint')).toBeTruthy();
+  await expect(page.getByRole('alert')).toContainText('votre session Authelia reste ouverte');
+  expect(asked).toHaveLength(1);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
 });

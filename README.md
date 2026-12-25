@@ -35,7 +35,7 @@ Les questions de liaison relient les briques entre elles ; `services` les passe 
 | `api` | `none` (défaut) · `openapi` | `openapi` : client de l'API généré par Orval, TanStack Query, proxy `/api` vers le back (voir « Avec `api: openapi` ») |
 | `back_port` | entier de 1024 à 65535 | Port de l'API en local, vers lequel `pnpm dev` et `pnpm preview` relaient `/api` (5080 par défaut). Posée seulement avec `has_backend: true` |
 | `auth` | `none` (défaut) · `forward-auth` · `oidc` | Utilisateur courant, permissions et impersonation ; avec `oidc`, connexion et déconnexion (voir « Avec `auth` »). La même valeur que le back ; va avec `api: openapi`. Se choisit à la création |
-| `google` | `false` (défaut) · `true` | Bouton « Se connecter avec Google » sur la page de connexion. Posée seulement avec `auth: oidc` |
+| `google` | `false` (défaut) · `true` | Bouton « Se connecter avec Google » sur la page de connexion, sans effet avec Authelia. Posée seulement avec `auth: oidc` |
 
 `has_backend: true` et `api: openapi` vont ensemble : l'un sans l'autre est refusé. Ces réponses sont enregistrées dans `.copier-answers.react.yml` : `copier update` les reprend sans `--data`, et rend avec elles l'ancienne et la nouvelle version de sa fusion. Un projet créé avant v0.4.0 ne les a pas. L'ancien rendu de la fusion ne lit que le fichier de réponses : sans elles, il part de leurs valeurs par défaut. Une mise à jour sans elles enregistrerait `has_backend: false` et `api: none` sans rien signaler, et les mises à jour suivantes ne feraient plus évoluer la partie reliée au back. Les repasser par `--data` seulement ne suffit pas non plus : l'ancien rendu reste sans back, et les fichiers reliés au back peuvent tous être en conflit. Un front seul n'a rien à faire : ses réponses valent leur défaut. Pour un front relié à un back, avant la première mise à jour, les insérer donc à la main dans le fichier de réponses (malgré son en-tête, c'est le seul cas où le modifier), à la place où Copier les écrit : les clés en `_` restent en tête, puis `api: openapi`, `auth: none`, `back_port: <port de l'API passé à la création, 5080 par défaut>` et `has_backend: true`, avant `port`. Puis committer : la fusion est alors juste. Si un conflit apparaît sur le fichier de réponses, garder le côté « after updating ».
 
@@ -90,10 +90,36 @@ frontend/src/
 - **`forward-auth`** : Traefik exige la session Authelia avant de servir l'app, le front ne contient donc ni page de connexion ni jeton. Quand la session expire, l'appel d'API reçoit un 401, ou une redirection vers Authelia qu'`apiFetch` ne suit pas et traite de même. Un bandeau propose alors de se reconnecter, en rechargeant la page, sans effacer ce que l'utilisateur écrivait. Il n'y a pas de lien de déconnexion : elle se fait sur la page d'Authelia.
 - **`oidc`** : l'app connecte elle-même l'utilisateur (`oidc-client-ts` et `react-oidc-context`, code d'autorisation avec PKCE, sans secret).
   - **Configuration** : `/config.js` donne l'émetteur et le client, les mêmes que `MarbleStudio__Auth__Authority` et `MarbleStudio__Auth__Audience` du back : `oidc: { authority: 'https://<authelia>', clientId: '<client>' }`. Ils sont exigés hors de l'environnement `local`. En local, sans eux, il n'y a ni page de connexion ni déconnexion : l'API connecte son utilisateur fictif.
-  - **Côté Authelia** : un client public, `https://<app>/` comme adresse de retour après la connexion, les portées `openid`, `profile`, `email`, `groups` et `offline_access`, et des jetons d'accès JWT (`access_token_signed_response_alg`) : ils sont opaques par défaut, et l'API ne saurait pas les vérifier.
+  - **Côté Authelia**, sous `identity_providers.oidc`. Aucun de ces réglages n'est la valeur par défaut : sans eux, le navigateur n'a pas le droit de demander le jeton, ou l'API le refuse, ou l'utilisateur n'a aucun rôle.
+
+    ```yaml
+    cors:
+      endpoints: [token]                                # l'app demande le jeton depuis le navigateur
+      allowed_origins_from_client_redirect_uris: true
+    claims_policies:
+      app:
+        access_token: [name, preferred_username, email, groups]   # l'API lit l'utilisateur dans ce jeton
+    clients:
+      - client_id: <client>
+        public: true
+        require_pkce: true
+        pkce_challenge_method: S256
+        token_endpoint_auth_method: none
+        authorization_policy: two_factor
+        redirect_uris: ['https://<app>/']
+        scopes: [openid, profile, email, groups, offline_access]
+        response_types: [code]
+        grant_types: [authorization_code, refresh_token]
+        access_token_signed_response_alg: RS256         # un jeton lisible par l'API, et non opaque
+        audience: [<client>]                            # le back le vérifie
+        requested_audience_mode: implicit
+        claims_policy: app
+    ```
+
+    Authelia demande à l'utilisateur son accord à chaque connexion, même en `consent_mode: implicit` : c'est l'effet de la portée `offline_access`.
   - **Le jeton** vit dans la `sessionStorage` de l'onglet : fermer l'onglet l'oublie, et un nouvel onglet passe par la page de connexion, où Authelia reconnaît la session ouverte. `apiFetch` le joint à chaque appel et le renouvelle quand il reste moins d'une minute, une seule fois pour les appels simultanés. Si Authelia refuse de le renouveler, l'API répond 401 et le bandeau propose de se reconnecter ; s'il est seulement injoignable, l'appel échoue comme une panne du réseau.
-  - **Ce mode n'a pas encore été essayé avec une vraie Authelia.** À vérifier alors : fermer la session Authelia ailleurs doit aussi arrêter les renouvellements. `offline_access` permet à un jeton de renouvellement de survivre à la session : cela dépend de sa configuration.
-  - **La déconnexion**, dans le menu de l'utilisateur, oublie les jetons et l'utilisateur impersonné, puis demande au serveur de fermer sa session. Authelia ne le permet pas encore (*RP-Initiated Logout*) : la session y reste ouverte, et un message le dit à l'utilisateur. Se reconnecter l'oublie aussi : un autre utilisateur a pu prendre la place.
+  - **Les jetons ci-dessus ont été vérifiés avec Authelia 4.39 ; l'app entière, pas encore.** À vérifier alors : fermer la session Authelia ailleurs doit aussi arrêter les renouvellements. `offline_access` permet à un jeton de renouvellement de survivre à la session : cela dépend de sa configuration.
+  - **La déconnexion**, dans le menu de l'utilisateur, oublie les jetons et l'utilisateur impersonné, puis demande au serveur de fermer sa session. Authelia ne le permet pas encore (*RP-Initiated Logout*) : la session y reste ouverte, et un message le dit à l'utilisateur, à chaque déconnexion. Se reconnecter l'oublie aussi : un autre utilisateur a pu prendre la place.
 - **`google`** : le bouton suit le même chemin que l'autre, avec le paramètre `source=google` dans la demande d'autorisation. Aucune clé Google dans l'app. **Il ne sert à rien avec Authelia**, qui ne propose pas la connexion par Google : l'utilisateur arrive sur sa page ordinaire. Pour une app publique, la connexion Google est prévue dans le back ; le template ne la fait pas encore.
 - **« Naviguer en tant que… »** apparaît avec la permission `Users.Impersonate` et cherche dans `GET /api/users`. Le choix est gardé dans l'onglet (`sessionStorage`), `apiFetch` l'envoie à chaque appel (`X-Impersonate-User`), et la page se recharge : rien de l'utilisateur précédent ne reste à l'écran ni en cache. Un bandeau permanent donne les deux noms et le retour à soi.
 - **Dans les tests**, l'app tourne comme en local ; `e2e/signIn.spec.ts` (`oidc`) joue la connexion avec un Authelia simulé. `src/test/server.ts` connecte `testUser`, avec toutes les permissions de `src/permissions.ts` et `Users.Impersonate` ; un test qui en veut un autre répond lui-même à `/api/me`.
