@@ -9,7 +9,7 @@ const renewalMargin = 60;
 let current: { settings: OidcSettings; manager: UserManager | null } | null = null;
 let renewal: Promise<User | null> | null = null;
 
-/** The sign-in of this environment by Authentik, or null when its config.js gives none: in local, the
+/** The sign-in of this environment by Authelia, or null when its config.js gives none: in local, the
     API signs in its own fictitious user. The same settings give the same manager. Outside React, for
     apiFetch to read the token. */
 export function setUpOidc(settings: OidcSettings): UserManager | null {
@@ -21,8 +21,8 @@ export function setUpOidc(settings: OidcSettings): UserManager | null {
         client_id: settings.clientId,
         redirect_uri: home,
         post_logout_redirect_uri: home,
-        // profile carries the groups of the user; offline_access gives the refresh token.
-        scope: 'openid profile email offline_access',
+        // groups carries the groups of the user, offline_access gives the refresh token.
+        scope: 'openid profile email groups offline_access',
         // Renewed on demand by getAccessToken, the only one to use the refresh token.
         automaticSilentRenew: false,
       })
@@ -33,7 +33,7 @@ export function setUpOidc(settings: OidcSettings): UserManager | null {
 }
 
 /** The token to send to the API, renewed when it is about to expire. Undefined when there is none, or
-    when Authentik has ended the session: the API then answers 401. Throws when Authentik cannot be
+    when Authelia has ended the session: the API then answers 401. Throws when Authelia cannot be
     reached and the token has expired: like a lost network, not like an expired session. */
 export async function getAccessToken(): Promise<string | undefined> {
   const manager = current?.manager;

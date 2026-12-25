@@ -16,7 +16,7 @@ Le front généré suit le module `react` du harness :
 
 - **`src/main.tsx`** : suit le mode sombre du système, lit `/config.js`, puis rend l'app ou la page d'erreur de configuration.
 - **`src/app/`** : `App` (fournisseurs de config, du cache TanStack Query avec `api: openapi`, et d'infobulles, puis le routeur), `router.ts` (page d'erreur par défaut de chaque route, page « introuvable »), le contexte de config (`ConfigProvider`, `useConfig`), `followColorScheme`.
-- **`src/app/auth/`** (`auth`) : `AuthProvider` lit l'utilisateur courant avant d'afficher l'app et le donne par contexte (`useCurrentUser`, `useCan`, `RequirePermission`) ; `apiFetch`, par où passe chaque appel du client généré, ajoute l'utilisateur impersonné et repère la session expirée ; le menu de l'utilisateur, le choix et le bandeau d'impersonation. Avec `auth: oidc`, `OidcProvider` l'enveloppe : il affiche `SignInPage` tant que personne n'est connecté, traite le retour d'Authentik et donne la connexion et la déconnexion par contexte ; `oidc.ts` tient le jeton, qu'`apiFetch` lit hors de React. Les permissions propres à l'app sont dans `src/permissions.ts`.
+- **`src/app/auth/`** (`auth`) : `AuthProvider` lit l'utilisateur courant avant d'afficher l'app et le donne par contexte (`useCurrentUser`, `useCan`, `RequirePermission`) ; `apiFetch`, par où passe chaque appel du client généré, ajoute l'utilisateur impersonné et repère la session expirée ; le menu de l'utilisateur, le choix et le bandeau d'impersonation. Avec `auth: oidc`, `OidcProvider` l'enveloppe : il affiche `SignInPage` tant que personne n'est connecté, traite le retour d'Authelia et donne la connexion et la déconnexion par contexte ; `oidc.ts` tient le jeton, qu'`apiFetch` lit hors de React. Les permissions propres à l'app sont dans `src/permissions.ts`.
 - **`src/routes/`** : la racine (en-tête, pied de page, notifications), l'accueil et le contact. `src/routeTree.gen.ts` en est déduit par le routeur.
 - **`src/features/contact/`** : un formulaire react-hook-form et zod, avec son schéma et ses tests, comme modèle de feature. Avec `api: openapi`, `contact.queries.ts` l'envoie à l'API et traduit sa réponse : envoyé, erreurs par champ, refus par une règle de l'API (422), ou échec.
 - **`src/api/generated/`** (`api: openapi`) : le client généré par Orval depuis `../backend/openapi.json` (`orval.config.ts`), jamais modifié à la main.
@@ -29,7 +29,7 @@ Le front généré suit le module `react` du harness :
 - **`api: none`** : pas de backend ni d'API.
 - **`api: openapi`** : le front appelle `/api` sur sa propre origine ; en local, Vite relaie vers le back (`back_port`). Les réponses sont typées par le client généré ; les erreurs de validation (Problem Details, `errors` par propriété) reviennent sur les champs du formulaire.
 - **`auth`** : l'utilisateur et ses permissions viennent de `/api/me`. L'identifiant de l'utilisateur impersonné vit dans la `sessionStorage` de l'onglet ; l'API vérifie à chaque appel le droit de l'utiliser.
-- **`auth: oidc`** : les jetons viennent d'Authentik et vivent aussi dans la `sessionStorage` de l'onglet. Le front ne décide rien d'après leur contenu : l'API les vérifie et dit qui est l'utilisateur.
+- **`auth: oidc`** : les jetons viennent d'Authelia et vivent aussi dans la `sessionStorage` de l'onglet. Le front ne décide rien d'après leur contenu : l'API les vérifie et dit qui est l'utilisateur.
 
 Hors de l'API, la seule entrée externe est `/config.js`, validée par zod au démarrage ; l'état de navigation vit dans l'URL, validé par `validateSearch`.
 

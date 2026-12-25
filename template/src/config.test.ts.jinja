@@ -7,7 +7,7 @@ describe('readConfig', () => {
 {%- if auth == 'oidc' %}
     const config = {
       environment: 'staging',
-      oidc: { authority: 'https://auth.example.test/application/o/app/', clientId: 'app' },
+      oidc: { authority: 'https://auth.example.test', clientId: 'app' },
     };
     expect(readConfig(config)).toEqual({ ok: true, config });
     expect(readConfig({ environment: 'local' }).ok).toBe(true);

@@ -11,9 +11,9 @@ import { OidcProvider } from './OidcProvider';
 import { setUpOidc } from './oidc';
 import { UserMenu } from './UserMenu';
 
-const authority = 'https://auth.example.test/application/o/app/';
+const authority = 'https://auth.example.test';
 
-// jsdom cannot leave the page: what Authentik would receive is checked here, the whole round trip in
+// jsdom cannot leave the page: what Authelia would receive is checked here, the whole round trip in
 // e2e/signIn.spec.ts.
 const signinRedirect = vi.spyOn(UserManager.prototype, 'signinRedirect');
 const signoutRedirect = vi.spyOn(UserManager.prototype, 'signoutRedirect');
@@ -32,21 +32,21 @@ function signedIn({ expiresIn = 300, renewable = true } = {}) {
     access_token: 'token-1',
     refresh_token: renewable ? 'refresh-1' : undefined,
     token_type: 'Bearer',
-    scope: 'openid profile email offline_access',
+    scope: 'openid profile email groups offline_access',
     profile: { sub: 'dev', iss: authority, aud: 'app', exp: 0, iat: 0 },
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
   });
   sessionStorage.setItem(`oidc.user:${authority}:app`, user.toStorageString());
 }
 
-/** Authentik answers the renewals this way; gives the number of renewals asked. */
+/** Authelia answers the renewals this way; gives the number of renewals asked. */
 function answerRenewal(answer: () => Response | Promise<Response>) {
   const renewals = vi.fn(answer);
   server.use(
-    http.get(`${authority}.well-known/openid-configuration`, () =>
-      HttpResponse.json({ issuer: authority, token_endpoint: `${authority}token/` }),
+    http.get(`${authority}/.well-known/openid-configuration`, () =>
+      HttpResponse.json({ issuer: authority, token_endpoint: `${authority}/api/oidc/token` }),
     ),
-    http.post(`${authority}token/`, renewals),
+    http.post(`${authority}/api/oidc/token`, renewals),
   );
   return renewals;
 }
@@ -78,7 +78,7 @@ function renderApp(settings: { authority: string; clientId: string } | undefined
 const settings = { authority, clientId: 'app' };
 
 describe('sign-in page', () => {
-  it('signs in by Authentik, to come back to the page asked for', async () => {
+  it('signs in by Authelia, to come back to the page asked for', async () => {
     window.history.replaceState({}, '', '/contact?subject=bug');
     renderApp({ ...settings });
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Se connecter' }));
@@ -86,7 +86,7 @@ describe('sign-in page', () => {
   });
 {%- if google %}
 
-  it('asks Authentik for Google', async () => {
+  it('asks Authelia for Google', async () => {
     renderApp({ ...settings });
     await userEvent
       .setup()
@@ -98,7 +98,7 @@ describe('sign-in page', () => {
   });
 {%- endif %}
 
-  it('says when Authentik cannot be reached, and lets the user try again', async () => {
+  it('says when Authelia cannot be reached, and lets the user try again', async () => {
     let fail = (_: Error) => {};
     signinRedirect.mockReturnValue(
       new Promise((_, reject) => {
@@ -121,7 +121,7 @@ describe('sign-in page', () => {
     expect(screen.getByRole('button', { name: 'Se connecter' })).toHaveFocus();
   });
 
-  it('says when Authentik refused, and does not handle its answer a second time', async () => {
+  it('says when Authelia refused, and does not handle its answer a second time', async () => {
     window.history.replaceState({}, '', '/?error=access_denied&state=unknown');
     renderApp({ ...settings });
     expect(await screen.findByRole('alert')).toHaveTextContent("La connexion n'a pas abouti.");
@@ -166,7 +166,7 @@ describe('signed in', () => {
     expect(token).toBe('Bearer token-1');
   });
 
-  it('signs out by Authentik, and forgets the impersonated user', async () => {
+  it('signs out by Authelia, and forgets the impersonated user', async () => {
     signedIn();
     sessionStorage.setItem('impersonated-user', 'alice');
     renderApp({ ...settings });
@@ -177,9 +177,9 @@ describe('signed in', () => {
     expect(sessionStorage.getItem('impersonated-user')).toBeNull();
   });
 
-  it('says when the sign-out did not reach Authentik', async () => {
+  it('says when the sign-out did not reach Authelia', async () => {
     signedIn();
-    // As the library does: the tokens are forgotten first, then Authentik is asked.
+    // As the library does: the tokens are forgotten first, then Authelia is asked.
     signoutRedirect.mockImplementation(async function (this: UserManager) {
       await this.removeUser();
       throw new TypeError('Failed to fetch');
@@ -204,7 +204,7 @@ describe('signed in', () => {
     await user.click(await screen.findByRole('button', { name: 'Se reconnecter' }));
 
     expect(signinRedirect).toHaveBeenCalledExactlyOnceWith({ state: '/' });
-    // Authentik was out of reach: the page is still there.
+    // Authelia was out of reach: the page is still there.
     expect(await screen.findByText(/^La connexion n'a pas abouti/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Load' })).toBeVisible();
   });
@@ -234,7 +234,7 @@ describe('token', () => {
     expect(renewals).toHaveBeenCalledOnce();
   });
 
-  it('is not sent once Authentik has ended the session: the API asks to sign in', async () => {
+  it('is not sent once Authelia has ended the session: the API asks to sign in', async () => {
     signedIn({ expiresIn: -10 });
     setUpOidc({ ...settings });
     answerRenewal(() => HttpResponse.json({ error: 'invalid_grant' }, { status: 400 }));
@@ -242,7 +242,7 @@ describe('token', () => {
     expect(await call()).toMatchObject({ data: { token: null } });
   });
 
-  it('is still used until it expires when Authentik cannot renew it', async () => {
+  it('is still used until it expires when Authelia cannot renew it', async () => {
     signedIn({ expiresIn: 30 });
     setUpOidc({ ...settings });
     answerRenewal(() => HttpResponse.error());
@@ -250,7 +250,7 @@ describe('token', () => {
     expect(await call()).toMatchObject({ data: { token: 'Bearer token-1' } });
   });
 
-  it('is a failure, not an expired session, when it has expired and Authentik is out of reach', async () => {
+  it('is a failure, not an expired session, when it has expired and Authelia is out of reach', async () => {
     signedIn({ expiresIn: -10 });
     setUpOidc({ ...settings });
     answerRenewal(() => HttpResponse.error());
