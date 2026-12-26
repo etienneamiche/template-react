@@ -130,7 +130,7 @@ foreach ($t in $Theme) {
     }
     Push-Location $frontend
     try {
-      Invoke-Step 'pnpm install' { pnpm install --silent }
+      Invoke-Step 'pnpm install' { pnpm install --reporter=append-only }
       Invoke-Step 'lint' { pnpm lint }
       Invoke-Step 'typecheck' { pnpm typecheck }
       Invoke-Step 'test' { pnpm test }
@@ -187,7 +187,7 @@ foreach ($variant in $variants) {
     }
     Push-Location $frontend
     try {
-      Invoke-Step 'pnpm install' { pnpm install --silent }
+      Invoke-Step 'pnpm install' { pnpm install --reporter=append-only }
       Invoke-Step 'lint' { pnpm lint }
       Invoke-Step 'typecheck' { pnpm typecheck }
       Invoke-Step 'test' { pnpm test }
