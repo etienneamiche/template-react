@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { delay, HttpResponse, http } from 'msw';
 import { User, UserManager } from 'oidc-client-ts';
@@ -125,7 +125,8 @@ describe('sign-in page', () => {
     window.history.replaceState({}, '', '/?error=access_denied&state=unknown');
     renderApp({ ...settings });
     expect(await screen.findByRole('alert')).toHaveTextContent("La connexion n'a pas abouti.");
-    expect(window.location.search).toBe('');
+    // Cleaned in an effect, after the alert is drawn.
+    await waitFor(() => expect(window.location.search).toBe(''));
   });
 
   it('opens the page asked for after the sign-in, as oneself', async () => {
