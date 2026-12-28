@@ -14,7 +14,8 @@ const member = {
 
 {% endif -%}
 /** The critical path of the base: the home page, then the contact form and its errors, each
-    checked by axe, in the light and the dark scheme of the theme. */
+    checked by axe, in the light and the dark scheme of the theme. Then the user chooses the other
+    scheme, which stays, even on the page shown when /config.js is invalid. */
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`home and contact pages, without accessibility violations (${colorScheme})`, async ({
     page,
@@ -35,5 +36,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Envoyer' }).click();
     await expect(page.getByText('Saisissez au moins 2 caractères.')).toBeVisible();
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    const isDark = () => page.locator('html').evaluate((html) => html.classList.contains('dark'));
+    const systemIsDark = colorScheme === 'dark';
+    expect(await isDark()).toBe(systemIsDark);
+    await page.getByRole('button', { name: 'Apparence' }).click();
+    // Once open: axe would read the contrasts of a menu still fading in. The menu alone: the page
+    // behind it is hidden from assistive technologies, which axe reports as having no heading.
+    await page
+      .getByRole('menu')
+      .evaluate((menu) => Promise.all(menu.getAnimations().map(({ finished }) => finished)));
+    expect((await new AxeBuilder({ page }).include('[role="menu"]').analyze()).violations).toEqual(
+      [],
+    );
+    await page.getByRole('menuitemradio', { name: systemIsDark ? 'Clair' : 'Sombre' }).click();
+    await expect.poll(isDark).toBe(!systemIsDark);
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Apparence' })).toBeVisible();
+    expect(await isDark()).toBe(!systemIsDark);
+
+    await page.route('**/config.js', (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: '' }),
+    );
+    await page.reload();
+    await expect(page.getByText('Configuration invalide')).toBeVisible();
+    expect(await isDark()).toBe(!systemIsDark);
   });
 }
