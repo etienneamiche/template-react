@@ -1,6 +1,6 @@
 # Image of the front: static files only, served by nginx. Built from frontend/ alone:
 #   docker build frontend
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 WORKDIR /src
 COPY . .
 # The pnpm that package.json declares, without the integrity suffix it may carry.
