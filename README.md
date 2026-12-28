@@ -22,7 +22,7 @@ Plus tard, `copier update` dans `frontend/` reporte les évolutions du template.
 **Une app créée avant le choix clair, sombre ou système** (v0.8.0 ou moins) reçoit tout sauf le menu : son en-tête est dans `src/routes/__root.tsx`, jamais écrasé. Après la mise à jour :
 
 1. `pnpm install`, pour `@marblestudio/ui` 0.2.0 : sans lui, `typecheck` échoue.
-2. Placer `<AppearanceChoice />` (de `@/app/AppearanceChoice`) dans l'en-tête, avant `<UserMenu />` s'il existe. Sans lui, le mode suit toujours le système, mais les tests livrés qui ouvrent le menu échouent.
+2. Placer `<AppearanceChoice />` (de `@/app/AppearanceChoice`) dans l'en-tête, avant `<UserMenu />` s'il existe. Sans lui, le mode suit toujours le système, mais les tests livrés qui ouvrent le menu échouent. Si `App.test.tsx` ou `e2e/home.spec.ts` est en conflit, y garder les contrôles du menu : reprendre en bloc la version de l'app les perdrait sans signal.
 
 ## Options
 
