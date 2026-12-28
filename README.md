@@ -19,12 +19,17 @@ Le front lit sa config Biome dans `../.harness/modules/react/biome.json` : il vi
 
 Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, le client `src/api/` (`api: openapi`), les permissions `src/permissions.ts` (`auth`), les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
 
+**Une app créée avant le choix clair, sombre ou système** (v0.8.0 ou moins) reçoit tout sauf le menu : son en-tête est dans `src/routes/__root.tsx`, jamais écrasé. Après la mise à jour :
+
+1. `pnpm install`, pour `@marblestudio/ui` 0.2.0 : sans lui, `typecheck` échoue.
+2. Placer `<AppearanceChoice />` (de `@/app/AppearanceChoice`) dans l'en-tête, avant `<UserMenu />` s'il existe. Sans lui, le mode suit toujours le système, mais les tests livrés qui ouvrent le menu échouent.
+
 ## Options
 
 | Question | Valeurs | Effet |
 |---|---|---|
 | `project_name` | minuscules, chiffres, tirets | Nom du paquet (`<nom>-frontend`) et de l'app à l'écran. Par défaut, le dossier parent |
-| `theme` | `tech` · `app` · `spare` | Le seul thème de `@marblestudio/ui` importé, et `data-theme` dans `index.html`. Fixé à la création |
+| `theme` | `tech` · `app` · `spare` | Le seul thème de `@marblestudio/ui` importé, `data-theme` dans `index.html` et la constante de `src/app/theme.ts`. Fixé à la création |
 | `port` | entier | Port de `pnpm dev` et `pnpm preview` (5173 par défaut) |
 
 Les questions de liaison relient les briques entre elles ; `services` les passe par `--data` :
@@ -47,7 +52,7 @@ frontend/
 ├── public/config.js       la config de l'environnement, lue avant l'app
 ├── Dockerfile · nginx.conf · .dockerignore   l'image du front (voir « L'image »)
 └── src/
-    ├── app/               fournisseurs, routeur, pages d'erreur, suivi du mode sombre
+    ├── app/               fournisseurs, routeur, pages d'erreur, thème et choix du mode
     ├── routes/            une route par fichier (accueil, contact)
     ├── features/contact/  un formulaire d'exemple, son schéma et ses tests
     ├── shared/            ui/, lib/, hooks/ : ce que les features partagent
@@ -163,9 +168,9 @@ docker build --tag <app>-front frontend
 - **react-hook-form et zod via le `Form` de `@marblestudio/ui`** : un schéma par formulaire, dans `<feature>.schema.ts`, des messages traduits, et des champs reliés à leur libellé, leur aide et leur erreur pour les lecteurs d'écran.
 - **react-i18next, un espace de noms par feature, clés typées** : une clé absente ne compile pas. Le français seul pour commencer ; une langue de plus ne demande que des fichiers.
 - **Config dans `/config.js`, validée par zod au démarrage** : la même image sert tous les environnements, seul ce fichier change. Une config invalide affiche une page d'erreur claire, qui nomme le champ en cause avec le message de zod en français.
-- **Mode sombre suivi depuis le système** : `followColorScheme` pose la classe `dark` de `@marblestudio/ui` selon `prefers-color-scheme`. Le choix manuel viendra avec le sélecteur de palette.
+- **Mode clair, sombre ou système, au choix dans l'en-tête** : `AppearanceChoice` donne à `AppearanceMenu` de `@marblestudio/ui` le thème et les textes de l'app. Le choix est retenu dans le navigateur ; sans choix, le mode suit le système. `useAppearance`, appelé à la racine dans `main.tsx`, l'applique aussi aux pages sans en-tête : connexion, erreur de configuration.
 - **Erreurs** : une page d'erreur par défaut pour chaque route et une page « introuvable », sans trace technique à l'écran.
-- **`@marblestudio/ui` installé depuis npm** : une dépendance ordinaire, dont React, React DOM, react-hook-form et Tailwind sont des dépendances pairs : ils viennent de l'app, en un seul exemplaire. Le lockfile ne dépend d'aucun autre dépôt : une CI ou une image de l'app s'installe sans `libs`. Un correctif de `ui` dans la plage déclarée (`^0.1.0` : `0.1.x`) arrive sans toucher au `package.json` : dans un nouveau projet à l'installation, dans une app existante par `pnpm update @marblestudio/ui`. Une version hors de la plage (`0.2.0`) demande de monter la plage, dans le template comme dans l'app.
+- **`@marblestudio/ui` installé depuis npm** : une dépendance ordinaire, dont React, React DOM, react-hook-form et Tailwind sont des dépendances pairs : ils viennent de l'app, en un seul exemplaire. Le lockfile ne dépend d'aucun autre dépôt : une CI ou une image de l'app s'installe sans `libs`. Un correctif de `ui` dans la plage déclarée (`^0.2.0` : `0.2.x`) arrive sans toucher au `package.json` : dans un nouveau projet à l'installation, dans une app existante par `pnpm update @marblestudio/ui`. Une version hors de la plage (`0.3.0`) demande de monter la plage, dans le template comme dans l'app.
 - **Orval et TanStack Query** (`api: openapi`) : le client vient de la spécification que le back écrit à son build, avec ses types, ses codes de réponse et ses hooks. Il est versionné, sans en-tête daté, donc identique à chaque génération. Le client `fetch` renvoie toute réponse, erreurs comprises, avec son statut : `contact.queries.ts` décide de ce qui est une erreur de champ, et les composants n'importent pas `api/generated/`.
 - **`oidc-client-ts` et `react-oidc-context`** (`auth: oidc`) : le protocole (PKCE, état, retour) vient d'une bibliothèque, l'app ne garde que ses choix. Jetons en `sessionStorage`, pour qu'un rechargement garde la session et que la fermeture de l'onglet l'oublie. Renouvellement à la demande dans `apiFetch` plutôt que par minuterie : un seul endroit utilise le jeton de renouvellement. Pas de redirection automatique vers Authelia : après une déconnexion, elle reconnecterait l'utilisateur aussitôt.
 - **Vitest, Testing Library et Playwright avec axe** : Vitest reprend la config de Vite, React Compiler compris, pour tester le code tel qu'il sera livré. Les composants sont testés comme un utilisateur les voit (rôles, textes), et le parcours critique est contrôlé par axe dans les deux modes.

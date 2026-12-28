@@ -19,6 +19,15 @@ describe('App', () => {
     expect(screen.getByText('Environnement : local')).toBeVisible();
   });
 
+  it('goes dark when the user chooses it', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await user.click(await screen.findByRole('button', { name: 'Apparence' }));
+    expect(document.documentElement).not.toHaveClass('dark');
+    await user.click(screen.getByRole('menuitemradio', { name: 'Sombre' }));
+    expect(document.documentElement).toHaveClass('dark');
+  });
+
   it('carries the subject in the URL to the contact form', async () => {
     const user = userEvent.setup();
     const router = renderAt('/');
