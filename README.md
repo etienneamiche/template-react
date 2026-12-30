@@ -17,12 +17,14 @@ En interactif, garder les valeurs par défaut des questions de liaison (`has_bac
 
 Le front lit sa config Biome dans `../.harness/modules/react/biome.json` : il vit dans le `frontend/` d'un projet harnessé, pas seul.
 
-Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, le client `src/api/` (`api: openapi`), les permissions `src/permissions.ts` (`auth`), les traductions `common.json` et `contact.json` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
+Plus tard, `copier update` dans `frontend/` reporte les évolutions du template. Les fichiers propres à l'app ne sont jamais écrasés : `src/features/`, `src/routes/`, `src/routeTree.gen.ts`, le client `src/api/` (`api: openapi`), les permissions `src/permissions.ts` (`auth`), les traductions `common.json` et `contact.json`, le logo `public/favicon.svg` et `public/config.js`. Les textes des pages de `src/app/` sont dans `app.json`, qui suit le template.
 
 **Une app créée avant le choix clair, sombre ou système** (v0.8.0 ou moins) reçoit tout sauf le menu : son en-tête est dans `src/routes/__root.tsx`, jamais écrasé. Après la mise à jour :
 
 1. `pnpm install`, pour `@marblestudio/ui` 0.2.0 : sans lui, `typecheck` échoue.
 2. Placer `<AppearanceChoice />` (de `@/app/AppearanceChoice`) dans l'en-tête, avant `<UserMenu />` s'il existe. Sans lui, le mode suit toujours le système, mais les tests livrés qui ouvrent le menu échouent. Si `App.test.tsx` ou `e2e/home.spec.ts` est en conflit, y garder les contrôles du menu : reprendre en bloc la version de l'app les perdrait sans signal.
+
+**Une app créée avant le logo commun** (v0.9.0 ou moins) reçoit `public/favicon.svg`, sauf si elle a déjà le sien, et l'icône d'onglet dans `index.html`. Le logo de l'en-tête reste à ajouter dans `src/routes/__root.tsx`, avant le nom de l'app : `<img src="/favicon.svg" alt="" className="size-6" />`.
 
 ## Options
 

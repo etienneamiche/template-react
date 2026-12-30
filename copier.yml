@@ -12,6 +12,8 @@ _skip_if_exists:
   - src/i18n/fr/common.json
   - src/i18n/fr/contact.json
   - public/config.js
+  # Le logo commun, en icône d'onglet et dans l'en-tête : une app peut mettre le sien.
+  - public/favicon.svg
   # Écrit depuis src/routes par le plugin du routeur : la version du projet prime.
   - src/routeTree.gen.ts
   # Les permissions de l'app, les mêmes que dans Shared/Permissions.cs de son back.

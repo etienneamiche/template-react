@@ -88,6 +88,7 @@ function Test-Image([string] $Tag, [switch] $Api) {
           , @($script, 200, 'public, max-age=31536000, immutable')
           , @("$script.map", 404, '')
           , @('/assets/missing.js', 404, '')
+          , @('/favicon.svg', 200, 'no-cache')
           , @('/config.js', $(if ($config) { 200 } else { 404 }), $(if ($config) { 'no-cache' } else { '' }))
           if ($Api) { , @('/api', 404, ''); , @('/api/me', 404, '') }
         )
@@ -97,6 +98,10 @@ function Test-Image([string] $Tag, [switch] $Api) {
           if ($response.StatusCode -ne $status) { throw "$path answered $($response.StatusCode), expected $status" }
           if ("$($response.Headers['Cache-Control'])" -cne $cache) { throw "$path has Cache-Control '$($response.Headers['Cache-Control'])', expected '$cache'" }
         }
+        # A missing file would answer with the page of the app, and nosniff refuses a wrong type.
+        if (-not $page.Content.Contains('href="/favicon.svg"')) { throw 'the page does not declare its icon' }
+        $type = "$((& $get '/favicon.svg').Headers['Content-Type'])"
+        if ($type -cne 'image/svg+xml') { throw "/favicon.svg has the type '$type'" }
         if ($config -and -not (& $get '/config.js').Content.Contains('image-check')) { throw '/config.js is not the one of the environment' }
         $logs = docker logs $container 2>&1 | Out-String
         if (-not $logs.Contains('"path":"/a/route/of/the/app"')) { throw "the request is not in the logs: $logs" }
@@ -243,11 +248,16 @@ try {
   foreach ($answer in 'has_backend: true', 'api: openapi', 'back_port: 5291', 'auth: oidc', 'google: true') {
     if (-not $answers.Contains($answer)) { throw "the answers file does not record $answer" }
   }
+  # The app puts its own logo in place of the common one.
+  $logo = Join-Path $frontend 'public/favicon.svg'
+  $ownLogo = '<svg xmlns="http://www.w3.org/2000/svg"><title>own logo</title></svg>'
+  Set-Content -LiteralPath $logo -Value $ownLogo
   Invoke-Step 'commit of the project' {
     git -C $project add --all
     git -C $project -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit --quiet --no-verify -m 'create project'
   }
-  # Version B changes a line that only the api: openapi variant renders.
+  # Version B changes the common logo, and a line that only the api: openapi variant renders.
+  Add-Content -LiteralPath (Join-Path $clone 'template/public/favicon.svg') -Value '<!-- update-check -->'
   $vite = Join-Path $clone 'template' 'vite.config.ts.jinja'
   $old = '// /api goes to the backend: the app calls its own origin, with no CORS and no backend URL.'
   $text = Get-Content -LiteralPath $vite -Raw
@@ -263,7 +273,8 @@ try {
   if ($updated.Contains('<<<<<<<')) { throw 'the update marked a conflict in vite.config.ts' }
   if (-not $updated.Contains('// update-check')) { throw 'the change of version B did not reach vite.config.ts: are the answers still hidden?' }
   if (-not $updated.Contains("proxy: { '/api': 'http://localhost:5291' }")) { throw 'the update lost the proxy to the backend' }
-  Write-Host '    the change of version B reached vite.config.ts, proxy kept'
+  if ((Get-Content -LiteralPath $logo -Raw).Trim() -cne $ownLogo) { throw 'the update replaced the logo of the app' }
+  Write-Host '    the change of version B reached vite.config.ts, proxy and logo of the app kept'
   Write-Host '  ok' -ForegroundColor Green
 } catch {
   Write-Host "  $_" -ForegroundColor Red
