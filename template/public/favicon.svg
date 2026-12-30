@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Marble Studio">
+  <polygon points="32,6 56.2,20 56.2,47.9 38.8,58 25.2,58 7.8,47.9 7.8,20" fill="#0F172A"/>
+  <polygon points="32,6 56.2,20 38.8,30 25.2,30 7.8,20" fill="#FFFFFF"/>
+  <polygon points="7.8,20 25.2,30 25.2,58 7.8,47.9" fill="#CBD5E1"/>
+  <polygon points="25.2,30 38.8,30 38.8,58 25.2,58" fill="#64748B"/>
+  <polygon points="38.8,30 56.2,20 56.2,47.9 38.8,58" fill="#0F172A"/>
+  <polyline points="7.8,20 25.2,30 38.8,30 56.2,20" stroke="#FFFFFF" stroke-width="0.75" stroke-linejoin="round" opacity="0.65"/>
+</svg>
