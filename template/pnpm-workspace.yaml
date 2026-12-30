@@ -1,0 +1,4 @@
+# pnpm refuses the install script of a dependency that is not listed here: https://pnpm.io/settings/build
+allowBuilds:
+  # Comes with orval (api: openapi): its script sets up its native binary.
+  esbuild: true
